@@ -4,7 +4,8 @@ import { useState, useRef, useEffect } from "react";
 import { Send } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { readStreamableValue } from "@ai-sdk/rsc";
+import { DefaultChatTransport } from "ai";
+import { useChat } from "@ai-sdk/react";
 
 interface Message {
   role: "user" | "assistant";
@@ -12,11 +13,15 @@ interface Message {
 }
 
 export default function Home() {
-  const [query, setQuery] = useState("");
+  const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
-  const [response, setResponse] = useState("");
-const [messages, setMessages] = useState<Message[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const { messages, sendMessage, status, stop } = useChat({
+    transport: new DefaultChatTransport({
+      api: "/api/chat",
+    }),
+  });
 
   useEffect(() => {
     localStorage.setItem("serenity-messages", JSON.stringify(messages));
@@ -30,32 +35,12 @@ const [messages, setMessages] = useState<Message[]>([]);
     scrollToBottom();
   }, [messages]);
 
-  const generate = async (newMessages: Message[]) => {
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: newMessages }),
-    });
-    const data = await res.json();
-    setMessages((prev) => [
-      ...prev,
-      { role: "assistant", content: data.response },
-    ]);
-    return data.output;
-  };
-
   const handleSearch = async (e: React.FormEvent) => {
-    setLoading(true);
     e.preventDefault();
-    if (!query.trim()) return;
+    if (!text.trim()) return;
 
-    const userMessage = query.trim();
-    setQuery("");
-    const newMessages = [
-      ...messages,
-      { role: "user" as const, content: userMessage },
-    ];
-    setMessages(newMessages);
+    setLoading(true);
+    sendMessage({ text });
 
     // const res = await fetch('/api/chat', {
     //   method: 'POST',
@@ -63,15 +48,12 @@ const [messages, setMessages] = useState<Message[]>([]);
     //   body: JSON.stringify({ messages: newMessages }),
     // });
 
-    const { output } = await generate(newMessages);
     // const data = await res.json();
     // setMessages((prev) => [
     //   ...prev,
     //   { role: 'assistant', content: data.response },
     // ]);
-    for await (const delta of readStreamableValue(output)) {
-      setResponse((currentGeneration) => `${currentGeneration}${delta}`);
-    }
+
     setLoading(false);
   };
 
@@ -110,7 +92,11 @@ const [messages, setMessages] = useState<Message[]>([]);
                         : "bg-muted text-foreground rounded-lg rounded-bl-sm"
                     }`}
                   >
-                    {message.content}
+                    {message.parts.map((part, index) =>
+                      part.type === "text" ? (
+                        <span key={index}>{part.text}</span>
+                      ) : null,
+                    )}
                   </div>
                 </div>
               ))}
@@ -134,8 +120,8 @@ const [messages, setMessages] = useState<Message[]>([]);
               <Input
                 type="text"
                 placeholder="What's on your mind?"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
                 disabled={loading}
                 className="pr-12 h-12 text-sm bg-card"
               />
@@ -144,7 +130,7 @@ const [messages, setMessages] = useState<Message[]>([]);
                 size="icon"
                 variant="ghost"
                 className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground hover:text-foreground"
-                disabled={!query.trim() || loading}
+                disabled={!text.trim() || loading}
               >
                 <Send className="h-4 w-4" />
               </Button>
