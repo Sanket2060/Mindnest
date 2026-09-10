@@ -8,8 +8,8 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "AI Chatbot",
-  description: "Chat with AI",
+  title: "Serenity",
+  description: "A quiet space to talk things through.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

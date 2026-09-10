@@ -12,8 +12,19 @@ interface Message {
 
 export default function Home() {
   const [query, setQuery] = useState('');
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading,setLoading]=useState(false);
+  const [messages, setMessages] = useState<Message[]>(() => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('serenity-messages');
+      if (stored) return JSON.parse(stored);
+    }
+    return [];
+  });
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    localStorage.setItem('serenity-messages', JSON.stringify(messages));
+  }, [messages]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -24,36 +35,34 @@ export default function Home() {
   }, [messages]);
 
   const handleSearch = async (e: React.FormEvent) => {
+    setLoading(true);
     e.preventDefault();
     if (!query.trim()) return;
 
     const userMessage = query.trim();
     setQuery('');
-    setMessages((prev) => [...prev, { role: 'user', content: userMessage }]);
+    const newMessages = [...messages, { role: 'user' as const, content: userMessage }];
+    setMessages(newMessages);
 
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: userMessage }),
+      body: JSON.stringify({ messages: newMessages }),
     });
 
     const data = await res.json();
-    setMessages((prev) => [...prev, { role: 'assistant', content: data.response }]);
+    setMessages((prev) => [
+      ...prev,
+      { role: 'assistant', content: data.response },
+    ]);
+    setLoading(false);
   };
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
-      <header className="border-b border-border px-6 py-4">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <span className="text-sm font-medium text-foreground">AI Chat</span>
-          <nav className="flex items-center gap-6">
-            <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-              About
-            </a>
-            <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-              Docs
-            </a>
-          </nav>
+      <header className="px-6 py-4">
+        <div className="max-w-2xl mx-auto">
+          <span className="text-sm font-medium text-muted-foreground">Serenity</span>
         </div>
       </header>
 
@@ -61,11 +70,11 @@ export default function Home() {
         <div className="flex-1 w-full max-w-2xl mx-auto flex flex-col">
           {messages.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center">
-              <h1 className="text-2xl font-semibold text-foreground mb-2">
-                What can I help you with?
+              <h1 className="text-xl font-medium text-foreground mb-2">
+                Welcome to Serenity
               </h1>
-              <p className="text-sm text-muted-foreground">
-                Ask anything and get a helpful response.
+              <p className="text-sm text-muted-foreground text-center max-w-sm">
+                A quiet space to talk things through. Type anything to begin.
               </p>
             </div>
           ) : (
@@ -76,9 +85,9 @@ export default function Home() {
                   className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    className={`max-w-[80%] px-4 py-3 text-sm ${
+                    className={`max-w-[80%] px-4 py-3 text-sm leading-relaxed ${
                       message.role === 'user'
-                        ? 'bg-foreground text-background rounded-lg rounded-br-sm'
+                        ? 'bg-primary text-primary-foreground rounded-lg rounded-br-sm'
                         : 'bg-muted text-foreground rounded-lg rounded-bl-sm'
                     }`}
                   >
@@ -86,6 +95,17 @@ export default function Home() {
                   </div>
                 </div>
               ))}
+              {loading && (
+                <div className="flex justify-start">
+                  <div className="bg-muted rounded-lg rounded-bl-sm px-4 py-3">
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40 animate-pulse" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40 animate-pulse [animation-delay:150ms]" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40 animate-pulse [animation-delay:300ms]" />
+                    </div>
+                  </div>
+                </div>
+              )}
               <div ref={messagesEndRef} />
             </div>
           )}
@@ -94,17 +114,18 @@ export default function Home() {
             <form onSubmit={handleSearch} className="relative">
               <Input
                 type="text"
-                placeholder="Type your message..."
+                placeholder="What's on your mind?"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="pr-12 h-12 text-sm"
+                disabled={loading}
+                className="pr-12 h-12 text-sm bg-card"
               />
               <Button
                 type="submit"
                 size="icon"
                 variant="ghost"
-                className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8"
-                disabled={!query.trim()}
+                className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground hover:text-foreground"
+                disabled={!query.trim() || loading}
               >
                 <Send className="h-4 w-4" />
               </Button>
