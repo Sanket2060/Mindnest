@@ -1,38 +1,48 @@
-'use client';
+"use client";
 
-import { useState, useRef, useEffect } from 'react';
-import { Send } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import { useState, useRef, useEffect } from "react";
+import { Send } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { readStreamableValue } from "@ai-sdk/rsc";
 
 interface Message {
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
 }
 
 export default function Home() {
-  const [query, setQuery] = useState('');
-  const [loading,setLoading]=useState(false);
-  const [messages, setMessages] = useState<Message[]>(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('serenity-messages');
-      if (stored) return JSON.parse(stored);
-    }
-    return [];
-  });
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [response, setResponse] = useState("");
+const [messages, setMessages] = useState<Message[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    localStorage.setItem('serenity-messages', JSON.stringify(messages));
+    localStorage.setItem("serenity-messages", JSON.stringify(messages));
   }, [messages]);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  const generate = async (newMessages: Message[]) => {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: newMessages }),
+    });
+    const data = await res.json();
+    setMessages((prev) => [
+      ...prev,
+      { role: "assistant", content: data.response },
+    ]);
+    return data.output;
+  };
 
   const handleSearch = async (e: React.FormEvent) => {
     setLoading(true);
@@ -40,21 +50,28 @@ export default function Home() {
     if (!query.trim()) return;
 
     const userMessage = query.trim();
-    setQuery('');
-    const newMessages = [...messages, { role: 'user' as const, content: userMessage }];
+    setQuery("");
+    const newMessages = [
+      ...messages,
+      { role: "user" as const, content: userMessage },
+    ];
     setMessages(newMessages);
 
-    const res = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: newMessages }),
-    });
+    // const res = await fetch('/api/chat', {
+    //   method: 'POST',
+    //   headers: { 'Content-Type': 'application/json' },
+    //   body: JSON.stringify({ messages: newMessages }),
+    // });
 
-    const data = await res.json();
-    setMessages((prev) => [
-      ...prev,
-      { role: 'assistant', content: data.response },
-    ]);
+    const { output } = await generate(newMessages);
+    // const data = await res.json();
+    // setMessages((prev) => [
+    //   ...prev,
+    //   { role: 'assistant', content: data.response },
+    // ]);
+    for await (const delta of readStreamableValue(output)) {
+      setResponse((currentGeneration) => `${currentGeneration}${delta}`);
+    }
     setLoading(false);
   };
 
@@ -62,13 +79,15 @@ export default function Home() {
     <div className="flex flex-col min-h-screen bg-background">
       <header className="px-6 py-4">
         <div className="max-w-2xl mx-auto">
-          <span className="text-sm font-medium text-muted-foreground">Serenity</span>
+          <span className="text-sm font-medium text-muted-foreground">
+            Serenity
+          </span>
         </div>
       </header>
 
       <main className="flex-1 flex flex-col px-6">
         <div className="flex-1 w-full max-w-2xl mx-auto flex flex-col">
-          {messages.length === 0 ? (
+          {messages?.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center">
               <h1 className="text-xl font-medium text-foreground mb-2">
                 Welcome to Serenity
@@ -79,16 +98,16 @@ export default function Home() {
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto py-6 space-y-4">
-              {messages.map((message, index) => (
+              {messages?.map((message, index) => (
                 <div
                   key={index}
-                  className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                  className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
                 >
                   <div
                     className={`max-w-[80%] px-4 py-3 text-sm leading-relaxed ${
-                      message.role === 'user'
-                        ? 'bg-primary text-primary-foreground rounded-lg rounded-br-sm'
-                        : 'bg-muted text-foreground rounded-lg rounded-bl-sm'
+                      message.role === "user"
+                        ? "bg-primary text-primary-foreground rounded-lg rounded-br-sm"
+                        : "bg-muted text-foreground rounded-lg rounded-bl-sm"
                     }`}
                   >
                     {message.content}

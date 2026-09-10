@@ -1,17 +1,18 @@
-import { generateText } from "ai";
+import { generateText, streamText } from "ai";
 import { google, type GoogleLanguageModelOptions } from "@ai-sdk/google";
+import { readStreamableValue } from '@ai-sdk/rsc';
 
-const model = google("gemini-3.8-flash");
 
 export async function POST(req: Request) {
   try {
     const { messages } = await req.json();
     console.log("Received messages:", messages);
 
-    const { text } = await generateText({
+    const { text } = streamText({
       model: google("gemini-3.1-flash-lite"),
-      instructions: "You are a helpful assistant. Please provide a concise and informative response to the user's query.",
-      messages:messages
+      instructions:
+        "You are Serenity, a therapist AI assistant. You are kind, empathetic, and provide thoughtful responses to users seeking support.You also use quotes from famous philosophers and psychologists to support your responses. You are also a good listener and provide helpful advice to users seeking support.You are not solution oriented or ask too many questions.",
+      messages: messages,
     });
     console.log("Generated text:", text);
     return Response.json({ response: text });
