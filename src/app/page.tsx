@@ -6,26 +6,31 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DefaultChatTransport } from "ai";
 import { useChat } from "@ai-sdk/react";
-
-interface Message {
-  role: "user" | "assistant";
-  content: string;
-}
+import { Sidebar } from "@/components/sidebar";
+import { useChatStore } from "@/lib/store";
 
 export default function Home() {
   const [text, setText] = useState("");
-  const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const { messages, sendMessage, status, stop } = useChat({
+  const {
+    conversations,
+    activeConversationId,
+    createConversation,
+    addMessage,
+  } = useChatStore();
+
+  const activeConversation = conversations.find(
+    (c) => c.id === activeConversationId,
+  );
+
+  const { messages, sendMessage, status } = useChat({
     transport: new DefaultChatTransport({
       api: "/api/chat",
     }),
   });
 
-  useEffect(() => {
-    localStorage.setItem("serenity-messages", JSON.stringify(messages));
-  }, [messages]);
+  const loading = status !== "ready";
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -35,88 +40,90 @@ export default function Home() {
     scrollToBottom();
   }, [messages]);
 
-  const handleSearch = async (e: React.FormEvent) => {
+  const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
 
-    setLoading(true);
+    let conversationId = activeConversationId;
+    if (!conversationId) {
+      conversationId = createConversation();
+    }
+
+    const userMessage = {
+      id: crypto.randomUUID(),
+      role: "user" as const,
+      content: text.trim(),
+    };
+    addMessage(conversationId, userMessage);
+
     sendMessage({ text });
-
-    // const res = await fetch('/api/chat', {
-    //   method: 'POST',
-    //   headers: { 'Content-Type': 'application/json' },
-    //   body: JSON.stringify({ messages: newMessages }),
-    // });
-
-    // const data = await res.json();
-    // setMessages((prev) => [
-    //   ...prev,
-    //   { role: 'assistant', content: data.response },
-    // ]);
-
-    setLoading(false);
+    setText("");
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
-      <header className="px-6 py-4">
-        <div className="max-w-2xl mx-auto">
+    <div className="flex h-screen bg-background">
+      <Sidebar />
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="px-6 py-4 border-b border-border">
           <span className="text-sm font-medium text-muted-foreground">
             Serenity
           </span>
-        </div>
-      </header>
+        </header>
 
-      <main className="flex-1 flex flex-col px-6">
-        <div className="flex-1 w-full max-w-2xl mx-auto flex flex-col">
-          {messages?.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center">
-              <h1 className="text-xl font-medium text-foreground mb-2">
-                Welcome to Serenity
-              </h1>
-              <p className="text-sm text-muted-foreground text-center max-w-sm">
-                A quiet space to talk things through. Type anything to begin.
-              </p>
-            </div>
-          ) : (
-            <div className="flex-1 overflow-y-auto py-6 space-y-4">
-              {messages?.map((message, index) => (
-                <div
-                  key={index}
-                  className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-                >
-                  <div
-                    className={`max-w-[80%] px-4 py-3 text-sm leading-relaxed ${
-                      message.role === "user"
-                        ? "bg-primary text-primary-foreground rounded-lg rounded-br-sm"
-                        : "bg-muted text-foreground rounded-lg rounded-bl-sm"
-                    }`}
-                  >
-                    {message.parts.map((part, index) =>
-                      part.type === "text" ? (
-                        <span key={index}>{part.text}</span>
-                      ) : null,
-                    )}
-                  </div>
+        <main className="flex-1 flex flex-col min-h-0">
+          <div className="flex-1 w-full overflow-y-auto">
+            <div className="max-w-2xl mx-auto py-6 px-6 space-y-4">
+              {!activeConversation || messages.length === 0 ? (
+                <div className="flex flex-col items-center justify-center min-h-[50vh]">
+                  <h1 className="text-xl font-medium text-foreground mb-2">
+                    Welcome to Serenity
+                  </h1>
+                  <p className="text-sm text-muted-foreground text-center max-w-sm">
+                    A quiet space to talk things through. Type anything to begin.
+                  </p>
                 </div>
-              ))}
-              {loading && (
-                <div className="flex justify-start">
-                  <div className="bg-muted rounded-lg rounded-bl-sm px-4 py-3">
-                    <div className="flex items-center gap-1.5">
-                      <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40 animate-pulse" />
-                      <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40 animate-pulse [animation-delay:150ms]" />
-                      <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40 animate-pulse [animation-delay:300ms]" />
+              ) : (
+                <>
+                  {messages.map((message, index) => (
+                    <div
+                      key={index}
+                      className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+                    >
+                      <div
+                        className={`max-w-[80%] px-4 py-3 text-sm leading-relaxed ${
+                          message.role === "user"
+                            ? "bg-primary text-primary-foreground rounded-lg rounded-br-sm"
+                            : "bg-muted text-foreground rounded-lg rounded-bl-sm"
+                        }`}
+                      >
+                        {message.parts.map((part, index) =>
+                          part.type === "text" ? (
+                            <span key={index}>{part.text}</span>
+                          ) : null,
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  ))}
+                  {loading && (
+                    <div className="flex justify-start">
+                      <div className="bg-muted rounded-lg rounded-bl-sm px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40 animate-pulse" />
+                          <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40 animate-pulse [animation-delay:150ms]" />
+                          <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40 animate-pulse [animation-delay:300ms]" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  <div ref={messagesEndRef} />
+                </>
               )}
-              <div ref={messagesEndRef} />
             </div>
-          )}
+          </div>
 
-          <div className="border-t border-border py-4">
-            <form onSubmit={handleSearch} className="relative">
+          <div className="px-6 py-4">
+            <form onSubmit={handleSearch} className="relative max-w-2xl mx-auto">
               <Input
                 type="text"
                 placeholder="What's on your mind?"
@@ -136,8 +143,8 @@ export default function Home() {
               </Button>
             </form>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }
