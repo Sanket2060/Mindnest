@@ -1,28 +1,43 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { Suspense, useState, useRef, useEffect, useMemo } from "react";
 import { Send } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DefaultChatTransport } from "ai";
 import { useChat } from "@ai-sdk/react";
 import { Sidebar } from "@/components/sidebar";
-import { useChatStore } from "@/lib/store";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { getConversation } from "@/features/chat/queries";
+import { createConversation, addMessage } from "@/features/chat/mutations";
+import { useRouter, useSearchParams } from "next/navigation";
 
-export default function Home() {
+function Chat() {
   const [text, setText] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const conversationId = searchParams.get("conversation");
+  console.log("conversation id", conversationId);
+  const queryClient = useQueryClient();
 
-  const {
-    conversations,
-    activeConversationId,
-    createConversation,
-    addMessage,
-  } = useChatStore();
-
-  const activeConversation = conversations.find(
-    (c) => c.id === activeConversationId,
-  );
+  const { data: conversation } = useQuery({
+    ...getConversation(conversationId),
+  });
+  const createMutation = useMutation({
+    ...createConversation(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    },
+  });
+  const addMessageMutation = useMutation({
+    ...addMessage(),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: ["conversations", variables.conversationId],
+      });
+    },
+  });
 
   const { messages, sendMessage, status } = useChat({
     transport: new DefaultChatTransport({
@@ -31,6 +46,14 @@ export default function Home() {
   });
 
   const loading = status !== "ready";
+  //check what to display
+  const showWelcome = !conversationId || !conversation; 
+
+
+  const displayMessages = useMemo(
+    () => (conversationId ? conversation?.messages || [] : messages),
+    [conversationId, conversation?.messages, messages],
+  );
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -38,23 +61,29 @@ export default function Home() {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [displayMessages]);
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
 
-    let conversationId = activeConversationId;
     if (!conversationId) {
-      conversationId = createConversation();
+      const newConversation = await createMutation.mutateAsync(
+        text.trim().slice(0, 40),
+      );
+      addMessageMutation.mutate({
+        conversationId: newConversation.id,
+        role: "user",
+        content: text.trim(),
+      });
+      router.push(`/?conversation=${newConversation.id}`);
+    } else {
+      addMessageMutation.mutate({
+        conversationId,
+        role: "user",
+        content: text.trim(),
+      });
     }
-
-    const userMessage = {
-      id: crypto.randomUUID(),
-      role: "user" as const,
-      content: text.trim(),
-    };
-    addMessage(conversationId, userMessage);
 
     sendMessage({ text });
     setText("");
@@ -74,37 +103,45 @@ export default function Home() {
         <main className="flex-1 flex flex-col min-h-0">
           <div className="flex-1 w-full overflow-y-auto">
             <div className="max-w-2xl mx-auto py-6 px-6 space-y-4">
-              {!activeConversation || messages.length === 0 ? (
+              {showWelcome && displayMessages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center min-h-[50vh]">
                   <h1 className="text-xl font-medium text-foreground mb-2">
                     Welcome to Serenity
                   </h1>
                   <p className="text-sm text-muted-foreground text-center max-w-sm">
-                    A quiet space to talk things through. Type anything to begin.
+                    A quiet space to talk things through. Type anything to
+                    begin.
                   </p>
                 </div>
               ) : (
                 <>
-                  {messages.map((message, index) => (
-                    <div
-                      key={index}
-                      className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-                    >
+                  {displayMessages.map((message, index) => {
+                    const text =
+                      "content" in message
+                        ? message.content
+                        : "parts" in message
+                          ? message.parts
+                              .filter((p) => p.type === "text")
+                              .map((p) => p.text)
+                              .join("")
+                          : "";
+                    return (
                       <div
-                        className={`max-w-[80%] px-4 py-3 text-sm leading-relaxed ${
-                          message.role === "user"
-                            ? "bg-primary text-primary-foreground rounded-lg rounded-br-sm"
-                            : "bg-muted text-foreground rounded-lg rounded-bl-sm"
-                        }`}
+                        key={message.id || index}
+                        className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
                       >
-                        {message.parts.map((part, index) =>
-                          part.type === "text" ? (
-                            <span key={index}>{part.text}</span>
-                          ) : null,
-                        )}
+                        <div
+                          className={`max-w-[80%] px-4 py-3 text-sm leading-relaxed ${
+                            message.role === "user"
+                              ? "bg-primary text-primary-foreground rounded-lg rounded-br-sm"
+                              : "bg-muted text-foreground rounded-lg rounded-bl-sm"
+                          }`}
+                        >
+                          {text}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                   {loading && (
                     <div className="flex justify-start">
                       <div className="bg-muted rounded-lg rounded-bl-sm px-4 py-3">
@@ -123,7 +160,10 @@ export default function Home() {
           </div>
 
           <div className="px-6 py-4">
-            <form onSubmit={handleSearch} className="relative max-w-2xl mx-auto">
+            <form
+              onSubmit={handleSearch}
+              className="relative max-w-2xl mx-auto"
+            >
               <Input
                 type="text"
                 placeholder="What's on your mind?"
@@ -146,5 +186,13 @@ export default function Home() {
         </main>
       </div>
     </div>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense>
+      <Chat />
+    </Suspense>
   );
 }

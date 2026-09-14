@@ -2,19 +2,28 @@
 
 import { Plus, MessageSquare, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useChatStore } from "@/lib/store";
+import { useRouter } from "next/navigation";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { getConversations } from "@/features/chat/queries";
+import { deleteConversation } from "@/features/chat/mutations";
 
 export function Sidebar() {
-  const {
-    conversations,
-    activeConversationId,
-    createConversation,
-    setActiveConversation,
-    deleteConversation,
-  } = useChatStore();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { data: conversations = [] } = useQuery({ ...getConversations() });
+  const deleteMutation = useMutation({
+    ...deleteConversation(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    },
+  });
 
   const handleNew = () => {
-    createConversation();
+    router.push("/");
+  };
+
+  const handleSelect = (id: string) => {
+    router.push(`/?conversation=${id}`);
   };
 
   return (
@@ -40,23 +49,19 @@ export function Sidebar() {
             {conversations.map((conversation) => (
               <div
                 key={conversation.id}
-                className={`group flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer text-sm transition-colors ${
-                  activeConversationId === conversation.id
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground hover:bg-sidebar-accent/50"
-                }`}
-                onClick={() => setActiveConversation(conversation.id)}
+                className="group flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer text-sm transition-colors text-sidebar-foreground hover:bg-sidebar-accent/50"
+                onClick={() => handleSelect(conversation.id)}
               >
                 <MessageSquare className="h-4 w-4 shrink-0 opacity-60" />
                 <span className="truncate flex-1">{conversation.title}</span>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    deleteConversation(conversation.id);
+                    deleteMutation.mutate(conversation.id);
                   }}
                   className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-destructive/10 hover:text-destructive transition-opacity"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 h-3.5" />
                 </button>
               </div>
             ))}
