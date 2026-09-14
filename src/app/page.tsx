@@ -9,7 +9,7 @@ import { useChat } from "@ai-sdk/react";
 import { Sidebar } from "@/components/sidebar";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getConversation } from "@/features/chat/queries";
-import { createConversation, addMessage } from "@/features/chat/mutations";
+import { createConversation } from "@/features/chat/mutations";
 import { useRouter, useSearchParams } from "next/navigation";
 
 function Chat() {
@@ -30,30 +30,46 @@ function Chat() {
       queryClient.invalidateQueries({ queryKey: ["conversations"] });
     },
   });
-  const addMessageMutation = useMutation({
-    ...addMessage(),
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ["conversations", variables.conversationId],
-      });
-    },
-  });
 
-  const { messages, sendMessage, status } = useChat({
+  const { messages, sendMessage, status, setMessages } = useChat({
     transport: new DefaultChatTransport({
       api: "/api/chat",
     }),
   });
 
+  const prevConversationId = useRef(conversationId);
+  useEffect(() => {
+    const prev = prevConversationId.current;
+    if (prev !== conversationId && prev && conversationId) {
+      setMessages([]);
+    }
+    prevConversationId.current = conversationId;
+  }, [conversationId, setMessages]);
+
+  const prevStatus = useRef(status);
+  useEffect(() => {
+    if (prevStatus.current === "streaming" && status === "ready" && conversationId) {
+      queryClient.invalidateQueries({ queryKey: ["conversations", conversationId] });
+      setMessages([]);
+    }
+    prevStatus.current = status;
+  }, [status, conversationId, queryClient, setMessages]);
+
   const loading = status !== "ready";
-  //check what to display
-  const showWelcome = !conversationId || !conversation; 
+  const showWelcome = !conversationId || !conversation;
 
-
-  const displayMessages = useMemo(
-    () => (conversationId ? conversation?.messages || [] : messages),
-    [conversationId, conversation?.messages, messages],
-  );
+  const displayMessages = useMemo(() => {
+    if (!conversationId) return messages;
+    const dbMessages = conversation?.messages ?? [];
+    const liveUserMessages = messages.filter((m) => m.role === "user");
+    const liveAssistantMessages = messages.filter((m) => m.role === "assistant");
+    const lastDbUserMsg = dbMessages[dbMessages.length - 1];
+    const lastLiveUserMsg = liveUserMessages[liveUserMessages.length - 1];
+    const liveHasNewExchange =
+      lastLiveUserMsg && (!lastDbUserMsg || lastLiveUserMsg.id !== lastDbUserMsg.id);
+    if (!liveHasNewExchange) return dbMessages;
+    return [...dbMessages, ...liveUserMessages.slice(-1), ...liveAssistantMessages];
+  }, [conversationId, conversation?.messages, messages]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -71,21 +87,12 @@ function Chat() {
       const newConversation = await createMutation.mutateAsync(
         text.trim().slice(0, 40),
       );
-      addMessageMutation.mutate({
-        conversationId: newConversation.id,
-        role: "user",
-        content: text.trim(),
-      });
       router.push(`/?conversation=${newConversation.id}`);
+      sendMessage({ text }, { body: { conversationId: newConversation.id } });
     } else {
-      addMessageMutation.mutate({
-        conversationId,
-        role: "user",
-        content: text.trim(),
-      });
+      sendMessage({ text }, { body: { conversationId } });
     }
 
-    sendMessage({ text });
     setText("");
   };
 
