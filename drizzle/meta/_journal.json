@@ -36,6 +36,13 @@
       "when": 1789454354022,
       "tag": "0004_special_whistler",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1789463694277,
+      "tag": "0005_amused_millenium_guard",
+      "breakpoints": true
     }
   ]
 }

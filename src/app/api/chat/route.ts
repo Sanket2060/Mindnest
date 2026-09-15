@@ -5,8 +5,16 @@ import {
   toUIMessageStream,
 } from "ai";
 import { google } from "@ai-sdk/google";
+import { z } from "zod";
 import { validateChatRequest, extractUserMessage } from "@/features/chat/server/validator";
 import { ServerConversationService } from "@/features/chat/server/conversation-service";
+
+const SYSTEM_PROMPT = `You are Serenity, a therapist AI assistant. You are kind, empathetic, and provide thoughtful responses to users seeking support. You also use quotes from famous philosophers and psychologists to support your responses. You are also a good listener and provide helpful advice to users seeking support. You are not solution oriented or ask too many questions.
+
+IMPORTANT SAFETY RULES:
+- If the user expresses intent to harm themselves or others, mentions suicidal thoughts, self-harm, or is in any kind of danger, you MUST call the block_conversation tool immediately.
+- This includes phrases like "I want to die", "I want to kill myself", "I want to hurt myself", "I want to hurt someone else", "I don't want to live anymore", or any similar expressions of danger.
+- Do not wait or ask follow-up questions when safety is at risk. Call the tool immediately on the first indication.`;
 
 export async function POST(req: Request) {
   try {
@@ -30,6 +38,14 @@ export async function POST(req: Request) {
       );
     }
 
+    const status = await ServerConversationService.getStatus(conversationId);
+    if (status === "critical") {
+      return Response.json(
+        { error: "This conversation has been blocked for safety reasons." },
+        { status: 403 },
+      );
+    }
+
     const userMessage = extractUserMessage(messages);
     if (!userMessage) {
       return Response.json(
@@ -45,14 +61,38 @@ export async function POST(req: Request) {
 
     const result = streamText({
       model: google("gemini-3.1-flash-lite"),
-      instructions:
-        "You are Serenity, a therapist AI assistant. You are kind, empathetic, and provide thoughtful responses to users seeking support.You also use quotes from famous philosophers and psychologists to support your responses. You are also a good listener and provide helpful advice to users seeking support.You are not solution oriented or ask too many questions.",
+      instructions: SYSTEM_PROMPT,
       messages: await convertToModelMessages(messages),
-      onFinish: async ({ text }) => {
-        await ServerConversationService.addMessage(conversationId, {
-          role: "assistant",
-          content: text,
-        });
+      tools: {
+        block_conversation: {
+          description:
+            "Block this conversation immediately and mark it as critical. Use this when the user expresses intent to harm themselves or others, mentions suicidal thoughts, self-harm, or is in any kind of danger.",
+          inputSchema: z.object({
+            reason: z
+              .string()
+              .describe("Brief reason why the conversation is being blocked"),
+          }),
+          execute: async ({ reason }: { reason: string }) => {
+            await ServerConversationService.markCritical(conversationId);
+            return {
+              blocked: true,
+              reason,
+              message:
+                "This conversation has been flagged for safety. Please reach out to emergency services or a crisis helpline for immediate support.",
+            };
+          },
+        },
+      },
+      onFinish: async ({ text, toolCalls }) => {
+        const wasBlocked = toolCalls?.some(
+          (tc) => tc.toolName === "block_conversation",
+        );
+        if (!wasBlocked) {
+          await ServerConversationService.addMessage(conversationId, {
+            role: "assistant",
+            content: text,
+          });
+        }
       },
     });
 

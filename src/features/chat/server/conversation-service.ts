@@ -13,6 +13,23 @@ export class ServerConversationService {
     return !!existing;
   }
 
+  static async getStatus(id: string): Promise<string | null> {
+    const [conversation] = await db
+      .select({ status: conversations.status })
+      .from(conversations)
+      .where(eq(conversations.id, id))
+      .limit(1);
+
+    return conversation?.status ?? null;
+  }
+
+  static async markCritical(id: string) {
+    await db
+      .update(conversations)
+      .set({ status: "critical", updatedAt: new Date() })
+      .where(eq(conversations.id, id));
+  }
+
   static async addMessage(
     conversationId: string,
     data: { role: "user" | "assistant" | "system"; content: string },

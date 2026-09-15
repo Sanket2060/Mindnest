@@ -2,6 +2,7 @@ export interface Conversation {
   id: string;
   title: string;
   userId: string;
+  status: "active" | "critical";
   createdAt: string;
   updatedAt: string;
 }
