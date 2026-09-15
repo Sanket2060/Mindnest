@@ -57,28 +57,29 @@ function Chat() {
 
   const loading = status !== "ready";
   const showWelcome = !conversationId || !conversation;
+  const isStreaming = status === "streaming" || status === "submitted";
 
   const displayMessages = useMemo(() => {
     if (!conversationId) return messages;
     const dbMessages = conversation?.messages ?? [];
-    const liveUserMessages = messages.filter((m) => m.role === "user");
-    const liveAssistantMessages = messages.filter((m) => m.role === "assistant");
-    const lastDbUserMsg = dbMessages[dbMessages.length - 1];
-    const lastLiveUserMsg = liveUserMessages[liveUserMessages.length - 1];
-    const liveHasNewExchange =
-      lastLiveUserMsg && (!lastDbUserMsg || lastLiveUserMsg.id !== lastDbUserMsg.id);
-    if (!liveHasNewExchange) return dbMessages;
-    return [...dbMessages, ...liveUserMessages.slice(-1), ...liveAssistantMessages];
-  }, [conversationId, conversation?.messages, messages]);
+    if (!isStreaming) return dbMessages;
+    const lastUser = messages.filter((m) => m.role === "user").slice(-1); //extracting and appending frontend message state until db updates with this message response
+    const lastAssistant = messages.filter((m) => m.role === "assistant").slice(-1);  //extracting and appending frontend message state until db updates with this message response
+    return [...dbMessages, ...lastUser, ...lastAssistant]; //IMPORTANT
+  }, [conversationId, conversation?.messages, messages, isStreaming]);  //IMPORTANT
+
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
   useEffect(() => {
-    scrollToBottom();
+    requestAnimationFrame(() => {
+      scrollToBottom();
+    });
   }, [displayMessages]);
 
+  //handle new prompt from user
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
