@@ -2,6 +2,7 @@
 
 import { Suspense, useState, useRef, useEffect, useMemo } from "react";
 import { Send } from "lucide-react";
+import Markdown from "react-markdown";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DefaultChatTransport } from "ai";
@@ -124,7 +125,7 @@ function Chat() {
               ) : (
                 <>
                   {displayMessages.map((message, index) => {
-                    const text =
+                    const rawText =
                       "content" in message
                         ? message.content
                         : "parts" in message
@@ -145,7 +146,46 @@ function Chat() {
                               : "bg-muted text-foreground rounded-lg rounded-bl-sm"
                           }`}
                         >
-                          {text}
+                          <Markdown
+                            components={{
+                              p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                              ul: ({ children }) => <ul className="list-disc pl-4 mb-2">{children}</ul>,
+                              ol: ({ children }) => <ol className="list-decimal pl-4 mb-2">{children}</ol>,
+                              li: ({ children }) => <li className="mb-1">{children}</li>,
+                              strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+                              em: ({ children }) => <em className="italic">{children}</em>,
+                              code: ({ children, className }) => {
+                                const isBlock = className?.includes("language-");
+                                if (isBlock) {
+                                  return (
+                                    <code className="block bg-background/50 rounded p-2 my-2 text-xs overflow-x-auto">
+                                      {children}
+                                    </code>
+                                  );
+                                }
+                                return (
+                                  <code className="bg-background/50 rounded px-1.5 py-0.5 text-xs">
+                                    {children}
+                                  </code>
+                                );
+                              },
+                              blockquote: ({ children }) => (
+                                <blockquote className="border-l-2 border-muted-foreground/30 pl-3 italic my-2">
+                                  {children}
+                                </blockquote>
+                              ),
+                              h1: ({ children }) => <h1 className="text-lg font-bold mb-2">{children}</h1>,
+                              h2: ({ children }) => <h2 className="text-base font-bold mb-2">{children}</h2>,
+                              h3: ({ children }) => <h3 className="text-sm font-bold mb-1">{children}</h3>,
+                              a: ({ children, href }) => (
+                                <a href={href} className="underline underline-offset-2" target="_blank" rel="noopener noreferrer">
+                                  {children}
+                                </a>
+                              ),
+                            }}
+                          >
+                            {rawText}
+                          </Markdown>
                         </div>
                       </div>
                     );
