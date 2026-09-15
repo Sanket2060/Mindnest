@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState, useRef, useEffect, useMemo } from "react";
-import { Send } from "lucide-react";
+import { Send, Menu } from "lucide-react";
 import Markdown from "react-markdown";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 function Chat() {
   const [text, setText] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -100,18 +101,28 @@ function Chat() {
 
   return (
     <div className="flex h-screen bg-background">
-      <Sidebar />
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="px-6 py-4 border-b border-border">
-          <span className="text-sm font-medium text-muted-foreground">
-            Serenity
-          </span>
+        <header className="px-4 py-3 border-b border-border sm:px-6 sm:py-4">
+          <div className="flex items-center gap-3">
+            <Button
+              onClick={() => setSidebarOpen(true)}
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 md:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </Button>
+            <span className="text-sm font-medium text-muted-foreground">
+              Serenity
+            </span>
+          </div>
         </header>
 
         <main className="flex-1 flex flex-col min-h-0">
           <div className="flex-1 w-full overflow-y-auto">
-            <div className="max-w-2xl mx-auto py-6 px-6 space-y-4">
+            <div className="max-w-2xl mx-auto py-4 px-4 space-y-3 sm:py-6 sm:px-6 sm:space-y-4">
               {showWelcome && displayMessages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center min-h-[50vh]">
                   <h1 className="text-xl font-medium text-foreground mb-2">
@@ -140,7 +151,7 @@ function Chat() {
                         className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
                       >
                         <div
-                          className={`max-w-[80%] px-4 py-3 text-sm leading-relaxed ${
+                          className={`max-w-[85%] sm:max-w-[80%] px-3 py-2.5 text-sm leading-relaxed sm:px-4 sm:py-3 ${
                             message.role === "user"
                               ? "bg-primary text-primary-foreground rounded-lg rounded-br-sm"
                               : "bg-muted text-foreground rounded-lg rounded-bl-sm"
@@ -207,7 +218,7 @@ function Chat() {
             </div>
           </div>
 
-          <div className="px-6 py-4">
+          <div className="px-4 py-3 sm:px-6 sm:py-4">
             <form
               onSubmit={handleSearch}
               className="relative max-w-2xl mx-auto"
