@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DefaultChatTransport } from "ai";
 import { useChat } from "@ai-sdk/react";
 import { Sidebar } from "@/components/sidebar";
+import { EmergencyAlert } from "@/components/emergency-alert";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getConversation } from "@/features/chat/queries";
 import { createConversation } from "@/features/chat/mutations";
@@ -16,6 +17,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 function Chat() {
   const [text, setText] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [errorBlocked, setErrorBlocked] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -26,6 +28,9 @@ function Chat() {
   const { data: conversation } = useQuery({
     ...getConversation(conversationId),
   });
+
+  const isBlocked = errorBlocked || conversation?.status === "critical";
+
   const createMutation = useMutation({
     ...createConversation(),
     onSuccess: () => {
@@ -37,6 +42,13 @@ function Chat() {
     transport: new DefaultChatTransport({
       api: "/api/chat",
     }),
+    onError: (error) => {
+      console.log("[Chat] Error received:", error.message);
+      if (error.message.includes("403") || error.message.includes("blocked")) {
+        console.log("[Chat] Conversation blocked - showing emergency UI");
+        setErrorBlocked(true);
+      }
+    },
   });
 
   const prevConversationId = useRef(conversationId);
@@ -122,6 +134,9 @@ function Chat() {
 
         <main className="flex-1 flex flex-col min-h-0">
           <div className="flex-1 w-full overflow-y-auto">
+            {isBlocked ? (
+              <EmergencyAlert />
+            ) : (
             <div className="max-w-2xl mx-auto py-4 px-4 space-y-3 sm:py-6 sm:px-6 sm:space-y-4">
               {showWelcome && displayMessages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center min-h-[50vh]">
@@ -216,6 +231,7 @@ function Chat() {
                 </>
               )}
             </div>
+            )}
           </div>
 
           <div className="px-4 py-3 sm:px-6 sm:py-4">
@@ -225,10 +241,10 @@ function Chat() {
             >
               <Input
                 type="text"
-                placeholder="What's on your mind?"
+                placeholder={isBlocked ? "This conversation has been paused" : "What's on your mind?"}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                disabled={loading}
+                disabled={loading || isBlocked}
                 className="pr-12 h-12 text-sm bg-card"
               />
               <Button
@@ -236,7 +252,7 @@ function Chat() {
                 size="icon"
                 variant="ghost"
                 className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground hover:text-foreground"
-                disabled={!text.trim() || loading}
+                disabled={!text.trim() || loading || isBlocked}
               >
                 <Send className="h-4 w-4" />
               </Button>
