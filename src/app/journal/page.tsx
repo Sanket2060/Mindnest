@@ -47,6 +47,7 @@ function JournalPage() {
   const router = useRouter();
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [desktopHistoryOpen, setDesktopHistoryOpen] = useState(true);
+  const [sessionStarted, setSessionStarted] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [entry, setEntry] = useState("");
   const [speechError, setSpeechError] = useState("");
@@ -173,6 +174,7 @@ function JournalPage() {
               setIsListening(false);
               setEntry("");
               setSpeechError("");
+              setSessionStarted(false);
               closeHistory();
             }}
           >
@@ -229,7 +231,9 @@ function JournalPage() {
             <div>
               <p className="text-sm font-semibold">Journal</p>
               <p className="hidden text-xs text-muted-foreground sm:block">
-                Speak freely. Take your time.
+                {sessionStarted
+                  ? "Speak freely. Take your time."
+                  : "A few minutes to reflect on your day."}
               </p>
             </div>
           </div>
@@ -240,97 +244,126 @@ function JournalPage() {
         </header>
 
         <main className="flex min-h-0 flex-1 items-center justify-center overflow-hidden px-4 py-4 sm:px-8 sm:py-6">
-          <section className="flex max-h-full w-full max-w-3xl flex-col">
-            <div className="mb-4 shrink-0 text-center sm:mb-5">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-                Today&apos;s journal
-              </p>
-              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                What&apos;s been taking up space in your mind today?
-              </h1>
-              <p className="mx-auto mt-2 max-w-xl text-sm leading-5 text-muted-foreground">
-                There&apos;s no right way to answer. Press the microphone and
-                speak as naturally as you would to someone you trust.
-              </p>
-            </div>
-
-            <div className="min-h-0 rounded-xl border bg-card p-4 sm:p-5">
-              <div className="flex flex-col items-center">
-                <button
-                  type="button"
-                  onClick={toggleListening}
-                  aria-pressed={isListening}
-                  aria-label={
-                    isListening ? "Stop recording" : "Start recording"
-                  }
-                  className={`relative flex size-16 items-center justify-center rounded-full border transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card sm:size-20 ${
-                    isListening
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-background text-primary hover:border-primary hover:bg-primary/5"
-                  }`}
-                >
-                  {isListening && (
-                    <span className="absolute inset-[-9px] rounded-full border border-primary/25" />
-                  )}
-                  {isListening ? (
-                    <MicOff className="size-6 sm:size-7" />
-                  ) : (
-                    <Mic className="size-6 sm:size-7" />
-                  )}
-                </button>
-                <p className="mt-3 text-sm font-medium">
-                  {isListening
-                    ? "Listening… tap to stop"
-                    : "Tap to start speaking"}
+          {sessionStarted ? (
+            <section className="flex max-h-full w-full max-w-3xl flex-col">
+              <div className="mb-4 shrink-0 text-center sm:mb-5">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+                  Question 1 of about 5
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Your words will appear below as you speak.
+                <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+                  What&apos;s been taking up space in your mind today?
+                </h1>
+                <p className="mx-auto mt-2 max-w-xl text-sm leading-5 text-muted-foreground">
+                  There&apos;s no right way to answer. Press the microphone and
+                  speak as naturally as you would to someone you trust.
                 </p>
               </div>
 
-              <div className="my-4 h-px bg-border" />
-
-              <label
-                htmlFor="journal-entry"
-                className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
-              >
-                Your reflection
-              </label>
-              <textarea
-                id="journal-entry"
-                value={entry}
-                onChange={(event) => setEntry(event.target.value)}
-                placeholder="Start speaking, or write what comes to mind…"
-                className="h-24 w-full resize-none rounded-md border bg-background px-4 py-3 text-sm leading-6 outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-ring/20 sm:h-28"
-              />
-
-              {speechError && (
-                <p
-                  className="mt-3 text-xs leading-5 text-destructive"
-                  role="alert"
-                >
-                  {speechError}
-                </p>
-              )}
-
-              <div className="mt-2 flex h-8 items-center justify-between gap-4">
-                <p className="text-xs text-muted-foreground">
-                  {entry.trim()
-                    ? `${entry.trim().split(/\s+/).length} words`
-                    : "No words yet"}
-                </p>
-                {entry && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setEntry("")}
+              <div className="min-h-0 rounded-xl border bg-card p-4 sm:p-5">
+                <div className="flex flex-col items-center">
+                  <button
+                    type="button"
+                    onClick={toggleListening}
+                    aria-pressed={isListening}
+                    aria-label={
+                      isListening ? "Stop recording" : "Start recording"
+                    }
+                    className={`relative flex size-16 items-center justify-center rounded-full border transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card sm:size-20 ${
+                      isListening
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background text-primary hover:border-primary hover:bg-primary/5"
+                    }`}
                   >
-                    Clear
-                  </Button>
+                    {isListening && (
+                      <span className="absolute inset-[-9px] rounded-full border border-primary/25" />
+                    )}
+                    {isListening ? (
+                      <MicOff className="size-6 sm:size-7" />
+                    ) : (
+                      <Mic className="size-6 sm:size-7" />
+                    )}
+                  </button>
+                  <p className="mt-3 text-sm font-medium">
+                    {isListening
+                      ? "Listening… tap to stop"
+                      : "Tap to start speaking"}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Your words will appear below as you speak.
+                  </p>
+                </div>
+
+                <div className="my-4 h-px bg-border" />
+
+                <label
+                  htmlFor="journal-entry"
+                  className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+                >
+                  Your reflection
+                </label>
+                <textarea
+                  id="journal-entry"
+                  value={entry}
+                  onChange={(event) => setEntry(event.target.value)}
+                  placeholder="Start speaking, or write what comes to mind…"
+                  className="h-24 w-full resize-none rounded-md border bg-background px-4 py-3 text-sm leading-6 outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-ring/20 sm:h-28"
+                />
+
+                {speechError && (
+                  <p
+                    className="mt-3 text-xs leading-5 text-destructive"
+                    role="alert"
+                  >
+                    {speechError}
+                  </p>
                 )}
+
+                <div className="mt-2 flex h-8 items-center justify-between gap-4">
+                  <p className="text-xs text-muted-foreground">
+                    {entry.trim()
+                      ? `${entry.trim().split(/\s+/).length} words`
+                      : "No words yet"}
+                  </p>
+                  {entry && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setEntry("")}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+          ) : (
+            <section className="w-full max-w-xl text-center">
+              <div className="mx-auto mb-6 flex size-12 items-center justify-center rounded-lg border bg-card text-primary">
+                <BookOpen className="size-5" />
+              </div>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+                Let&apos;s begin
+              </p>
+              <h1 className="text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">
+                How was your day? Let&apos;s take a moment to reflect.
+              </h1>
+              <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-muted-foreground">
+                I&apos;ll guide you through around five thoughtful questions.
+                Move at your own pace—there&apos;s no need to have the perfect
+                answer.
+              </p>
+              <Button
+                size="lg"
+                className="mt-8 min-w-48"
+                onClick={() => setSessionStarted(true)}
+              >
+                Start journaling
+              </Button>
+              <p className="mt-3 text-xs text-muted-foreground">
+                About 5 questions · just a few minutes
+              </p>
+            </section>
+          )}
         </main>
       </div>
     </div>

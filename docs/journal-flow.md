@@ -1,0 +1,61 @@
+# Journal experience flow
+
+## Purpose
+
+The journal is a guided daily reflection that is independent from AI Chat. A session asks approximately five adaptive questions, captures each spoken or typed answer, and produces an editable summary at the end.
+
+## User journey
+
+### 1. Welcome — "Let's begin"
+
+- Open with: "How was your day? Let's take a moment to reflect."
+- Explain that the session contains around five questions and takes only a few minutes.
+- Avoid countdown language or anything that creates pressure.
+- Begin only after the user selects **Start journaling**.
+
+### 2. Guided questions
+
+For questions 1–5:
+
+1. Display the question as text.
+2. Speak the question aloud.
+3. Let the user answer by voice, with live speech-to-text transcription.
+4. Keep the transcript editable so recognition mistakes can be corrected.
+5. Store the generated question and the confirmed answer.
+6. Give the previous answers to the AI as context for selecting the next question.
+
+Each new question should feel related to what the user has already shared rather than like a fixed questionnaire. The interface may show an approximate position such as "Question 2 of about 5," but should not pressure the user to finish quickly.
+
+### 3. Processing between questions
+
+After an answer is confirmed, the system:
+
+- saves the answer to the current journal;
+- reads the answers already provided in that journal;
+- generates the next context-aware question;
+- stores that question before presenting it, so an interrupted session can resume.
+
+The UI should communicate this briefly and calmly without exposing technical implementation details.
+
+### 4. Journal summary
+
+After five answered questions:
+
+1. Generate a concise journal summary from the session.
+2. Suggest an emotion that reflects the entry.
+3. Let the user edit the summary and change or remove the suggested emotion.
+4. Save the final summary and mark the journal as completed in one transaction.
+
+## Persistence rules
+
+- Journals and AI Chat remain completely independent.
+- Create a journal only when the user starts a session.
+- Allow no more than one journal per user per local calendar date.
+- Calculate the journal date using the user's intended timezone, not server UTC.
+- Store a question before its answer so unfinished sessions can resume safely.
+- Keep an unfinished journal associated with its original date when resumed later.
+- Mark a journal completed only when all five answers and the final summary have been saved successfully.
+
+## Current implementation boundary
+
+The `/journal` page currently implements the welcome screen, the transition into question 1, and browser-provided live speech recognition. Adaptive question generation, spoken question playback, answer confirmation, persistence, summary generation, emotion suggestion, and resume behavior are future integration work.
