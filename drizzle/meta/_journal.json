@@ -43,6 +43,13 @@
       "when": 1789463694277,
       "tag": "0005_amused_millenium_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794456677943,
+      "tag": "0006_naive_iceman",
+      "breakpoints": true
     }
   ]
 }
