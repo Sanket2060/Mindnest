@@ -1,9 +1,13 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   date,
+  integer,
   pgEnum,
   pgTable,
+  primaryKey,
+  serial,
   smallint,
   text,
   timestamp,
@@ -112,7 +116,44 @@ export const journalAnswers = pgTable(
   ],
 );
 
+export const journalQuestionBank = pgTable("journal_question_bank", {
+  id: serial("id").primaryKey(),
+  question: text("question").notNull(),
+  category: text("category").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const dailyJournalQuestions = pgTable(
+  "daily_journal_questions",
+  {
+    date: date("date", { mode: "string" }).notNull(),
+    questionOrder: smallint("question_order").notNull(),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => journalQuestionBank.id, { onDelete: "restrict" }),
+  },
+  (table) => [
+    primaryKey({
+      name: "daily_journal_questions_pkey",
+      columns: [table.date, table.questionOrder],
+    }),
+    uniqueIndex("daily_journal_questions_date_question_idx").on(
+      table.date,
+      table.questionId,
+    ),
+    check(
+      "daily_journal_question_order_check",
+      sql`${table.questionOrder} between 1 and 2`,
+    ),
+  ],
+);
+
 export type Journal = typeof journals.$inferSelect;
 export type NewJournal = typeof journals.$inferInsert;
 export type JournalAnswer = typeof journalAnswers.$inferSelect;
 export type NewJournalAnswer = typeof journalAnswers.$inferInsert;
+export type JournalQuestion = typeof journalQuestionBank.$inferSelect;
+export type NewJournalQuestion = typeof journalQuestionBank.$inferInsert;
+export type DailyJournalQuestion = typeof dailyJournalQuestions.$inferSelect;
+export type NewDailyJournalQuestion =
+  typeof dailyJournalQuestions.$inferInsert;
