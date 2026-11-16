@@ -59,3 +59,11 @@ After five answered questions:
 ## Current implementation boundary
 
 The `/journal` page currently implements the welcome screen, the transition into question 1, and browser-provided live speech recognition. Adaptive question generation, spoken question playback, answer confirmation, persistence, summary generation, emotion suggestion, and resume behavior are future integration work.
+
+## Daily question scheduling
+
+- Vercel calls `GET /api/cron/journal-questions` every day at `00:00 UTC`.
+- The deployment must define a strong `CRON_SECRET`; Vercel sends it as `Authorization: Bearer <CRON_SECRET>`.
+- Each run selects two questions for the new current UTC calendar date.
+- The selector is idempotent, prefers questions that have never been selected, and falls back to the least recently selected active questions after the unused pool is exhausted.
+- A run fails without creating an incomplete selection when fewer than two eligible questions are available.

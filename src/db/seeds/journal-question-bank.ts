@@ -21,17 +21,18 @@ export const journalQuestionSeed = [
   },
 ] as const;
 
+//Add new questions from the seed data to database if any,if they repeat ignore
 export async function seedJournalQuestionBank() {
   const questionTexts = journalQuestionSeed.map(({ question }) => question);
   const existingQuestions = await db
     .select({ question: journalQuestionBank.question })
     .from(journalQuestionBank)
-    .where(inArray(journalQuestionBank.question, questionTexts)); //match current db with the seed data to avoid duplicates
+    .where(inArray(journalQuestionBank.question, questionTexts)); //match current db questions with the seed data questions to retrieve existing questions
 
-  const existingQuestionTexts = new Set(
+  const existingQuestionTexts = new Set( //array of already existing questions in the db
     existingQuestions.map(({ question }) => question),
   );
-  const missingQuestions = journalQuestionSeed.filter(
+  const missingQuestions = journalQuestionSeed.filter( //finding just the missing questions
     ({ question }) => !existingQuestionTexts.has(question),
   );
 

@@ -1,0 +1,52 @@
+import { timingSafeEqual } from "node:crypto";
+import {
+  InsufficientJournalQuestionsError,
+  selectTodayJournalQuestions,
+} from "@/features/journal/server/daily-question-service";
+
+export const runtime = "nodejs"; //this endpoint will run on nodejs runtime
+export const dynamic = "force-dynamic"; //this endpoint will recalculate the value everytime the user hits the endpoint, so it should be dynamic
+
+function isAuthorized(request: Request, secret: string) {
+  //check for the authentication
+  const authorization = request.headers.get("authorization") ?? "";
+  const expected = `Bearer ${secret}`;
+  const authorizationBuffer = Buffer.from(authorization); //convert string to bytes for comparison using [timingSafeEqual](https://nodejs.org/api/crypto.html#cryptotimingsafeequalab) to avoid timing attacks
+  const expectedBuffer = Buffer.from(expected);
+
+  return (
+    authorizationBuffer.length === expectedBuffer.length &&
+    timingSafeEqual(authorizationBuffer, expectedBuffer) //avoids timeing attacks by comparing the two buffers in constant time, preventing attackers from inferring information based on response times
+  );
+}
+
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET;
+
+  if (!secret) {
+    console.error("CRON_SECRET is not configured.");
+    return Response.json(
+      { error: "Cron endpoint is not configured." },
+      { status: 500 },
+    );
+  }
+
+  if (!isAuthorized(request, secret)) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const result = await selectTodayJournalQuestions();
+    return Response.json(result);
+  } catch (error) {
+    if (error instanceof InsufficientJournalQuestionsError) {
+      return Response.json({ error: error.message }, { status: 503 });
+    }
+
+    console.error("Failed to select today's journal questions:", error);
+    return Response.json(
+      { error: "Failed to select today's journal questions." },
+      { status: 500 },
+    );
+  }
+}
