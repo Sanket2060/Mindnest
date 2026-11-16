@@ -57,6 +57,13 @@
       "when": 1794471230352,
       "tag": "0007_yielding_peter_quill",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794823173506,
+      "tag": "0008_thankful_lady_bullseye",
+      "breakpoints": true
     }
   ]
 }

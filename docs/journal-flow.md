@@ -65,5 +65,6 @@ The `/journal` page currently implements the welcome screen, the transition into
 - Vercel calls `GET /api/cron/journal-questions` every day at `00:00 UTC`.
 - The deployment must define a strong `CRON_SECRET`; Vercel sends it as `Authorization: Bearer <CRON_SECRET>`.
 - Each run selects two questions for the new current UTC calendar date.
-- The selector is idempotent, prefers questions that have never been selected, and falls back to the least recently selected active questions after the unused pool is exhausted.
-- A run fails without creating an incomplete selection when fewer than two eligible questions are available.
+- The selector is idempotent and chooses two active questions randomly from two different fixed categories.
+- Question categories are constrained by a PostgreSQL enum: `positive`, `challenge`, `reflection`, and `gratitude`.
+- A run fails without creating an incomplete selection when fewer than two active categories are available.

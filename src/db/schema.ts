@@ -20,6 +20,13 @@ export const journalStatusEnum = pgEnum("journal_status", [
   "completed",
 ]);
 
+export const journalQuestionCategoryEnum = pgEnum("journal_question_category", [
+  "positive",
+  "challenge",
+  "reflection",
+  "gratitude",
+]);
+
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -79,10 +86,7 @@ export const journals = pgTable(
     completedAt: timestamp("completed_at", { withTimezone: true }),
   },
   (table) => [
-    uniqueIndex("journals_user_date_idx").on(
-      table.userId,
-      table.journalDate,
-    ),
+    uniqueIndex("journals_user_date_idx").on(table.userId, table.journalDate),
   ],
 );
 
@@ -119,7 +123,7 @@ export const journalAnswers = pgTable(
 export const journalQuestionBank = pgTable("journal_question_bank", {
   id: serial("id").primaryKey(),
   question: text("question").notNull(),
-  category: text("category").notNull(),
+  category: journalQuestionCategoryEnum("category").notNull(),
   isActive: boolean("is_active").notNull().default(true),
 });
 
@@ -154,6 +158,7 @@ export type JournalAnswer = typeof journalAnswers.$inferSelect;
 export type NewJournalAnswer = typeof journalAnswers.$inferInsert;
 export type JournalQuestion = typeof journalQuestionBank.$inferSelect;
 export type NewJournalQuestion = typeof journalQuestionBank.$inferInsert;
+export type JournalQuestionCategory =
+  (typeof journalQuestionCategoryEnum.enumValues)[number];
 export type DailyJournalQuestion = typeof dailyJournalQuestions.$inferSelect;
-export type NewDailyJournalQuestion =
-  typeof dailyJournalQuestions.$inferInsert;
+export type NewDailyJournalQuestion = typeof dailyJournalQuestions.$inferInsert;

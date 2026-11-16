@@ -1,0 +1,2 @@
+CREATE TYPE "public"."journal_question_category" AS ENUM('positive', 'challenge', 'reflection', 'gratitude');--> statement-breakpoint
+ALTER TABLE "journal_question_bank" ALTER COLUMN "category" SET DATA TYPE "public"."journal_question_category" USING "category"::"public"."journal_question_category";
