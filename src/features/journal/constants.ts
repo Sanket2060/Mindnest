@@ -16,3 +16,13 @@ export const JOURNAL_MOOD_LABELS = {
 export type JournalQuestionNumber = (typeof JOURNAL_QUESTION_NUMBERS)[number];
 
 export type JournalMoodRating = keyof typeof JOURNAL_MOOD_LABELS;
+
+export function isJournalQuestionNumber(
+  value: number,
+): value is JournalQuestionNumber {
+  return JOURNAL_QUESTION_NUMBERS.includes(value as JournalQuestionNumber);
+}
+
+export function isJournalMoodRating(value: number): value is JournalMoodRating {
+  return value in JOURNAL_MOOD_LABELS;
+}

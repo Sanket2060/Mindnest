@@ -1,11 +1,14 @@
-import { and, asc, eq } from "drizzle-orm";
-import { db } from "@/db";
-import { journalAnswers, journals, users } from "@/db/schema";
-import type { JournalStartResult } from "@/features/journal/types";
+import {
+  isJournalMoodRating,
+  isJournalQuestionNumber,
+  JOURNAL_QUESTION_COUNT,
+} from "@/features/journal/constants";
+import type { JournalWorkflowStartResult } from "@/features/journal/types";
 import {
   getCurrentUtcDate,
   selectDailyJournalQuestions,
 } from "./daily-question-service";
+import { JournalRepository } from "./journal-repository";
 
 export class JournalUserNotFoundError extends Error {
   constructor() {
@@ -17,66 +20,75 @@ export class JournalUserNotFoundError extends Error {
 export async function startOrResumeJournal(
   userId: string,
   now = new Date(),
-): Promise<JournalStartResult> {
+): Promise<JournalWorkflowStartResult> {
   const journalDate = getCurrentUtcDate(now);
-  const [user] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
 
-  if (!user) {
+  if (!(await JournalRepository.userExists(userId))) {
     throw new JournalUserNotFoundError();
   }
 
   const dailySelection = await selectDailyJournalQuestions(journalDate);
-  const inserted = await db
-    .insert(journals)
-    .values({ userId, journalDate })
-    .onConflictDoNothing({ target: [journals.userId, journals.journalDate] }) //target means the unique constraint to check for conflict, if it exists do nothing
-    .returning();
-
+  const insertedJournal = await JournalRepository.createIfMissing(
+    userId,
+    journalDate,
+  );
   const journal =
-    inserted[0] ??
-    (
-      await db
-        .select()
-        .from(journals)
-        .where(
-          and(
-            eq(journals.userId, userId),
-            eq(journals.journalDate, journalDate),
-          ),
-        )
-        .limit(1)
-    )[0];
+    insertedJournal ??
+    (await JournalRepository.findByUserAndDate(userId, journalDate));
 
   if (!journal) {
     throw new Error("Journal could not be created or resumed.");
   }
 
-  const savedAnswers = await db
-    .select()
-    .from(journalAnswers)
-    .where(eq(journalAnswers.journalId, journal.id))
-    .orderBy(asc(journalAnswers.questionNumber));
-  const answerByQuestionNumber = new Map(
-    savedAnswers.map((answer) => [answer.questionNumber, answer]),
+  await JournalRepository.addQuestionsIfMissing(
+    journal.id,
+    dailySelection.questions,
   );
-  const questions = dailySelection.questions.map((question) => ({
-    ...question,
-    answer: answerByQuestionNumber.get(question.order) ?? null,
-  }));
+
+  const savedAnswers = await JournalRepository.getAnswers(journal.id);
+  const questions = savedAnswers.flatMap((answer) =>
+    isJournalQuestionNumber(answer.questionNumber)
+      ? [
+          {
+            number: answer.questionNumber,
+            questionText: answer.questionText,
+            answerText: answer.answerText,
+          },
+        ]
+      : [],
+  );
+  const stage =
+    journal.status === "completed"
+      ? "completed"
+      : journal.summary
+        ? "review"
+        : "answering";
+  
+  //finding first empty question to set as currentQuestion
+  const currentQuestion =
+    stage === "answering"
+      ? (questions.find(({ answerText }) => !answerText?.trim()) ?? null)
+      : null;
 
   return {
-    resumed: inserted.length === 0, //naya kholeba inserted ko length 1 hunthyo
-    journal,
+    resumed: insertedJournal === null,
+    stage,
+    journal: {
+      id: journal.id,
+      journalDate: journal.journalDate,
+      status: journal.status,
+      summary: journal.summary,
+      moodRating:
+        journal.moodRating !== null && isJournalMoodRating(journal.moodRating)
+          ? journal.moodRating
+          : null,
+    },
     questions,
+    currentQuestion,
     progress: {
-      answeredCount: questions.filter(({ answer }) =>
-        Boolean(answer?.answerText?.trim()),
-      ).length,
-      totalQuestions: questions.length,
+      answeredCount: questions.filter(({ answerText }) => answerText?.trim())
+        .length,
+      totalQuestions: JOURNAL_QUESTION_COUNT,
     },
   };
 }

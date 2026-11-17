@@ -73,6 +73,7 @@ The `/journal` page currently implements the welcome screen, the transition into
 
 - `POST /api/journals/start` starts or resumes the current user's journal for the current UTC date.
 - The `(user_id, journal_date)` database constraint guarantees one journal per user per day, including during concurrent requests.
-- The endpoint ensures the day's two questions exist, creates the journal only when needed, and returns saved answers alongside their matching questions.
+- The endpoint ensures the day's two questions exist, creates the journal only when needed, and copies Q1/Q2 into `journal_answers` before returning them.
+- Its workflow snapshot includes the persisted questions and answers, the current stage and question, and progress out of five questions.
 - A new journal returns `201`; a resumed journal returns `200`.
 - Until authentication is added, the endpoint uses the same temporary user UUID as the existing chat API.

@@ -1,8 +1,4 @@
-import type {
-  Journal,
-  JournalAnswer,
-  JournalQuestionCategory,
-} from "@/db/schema";
+import type { Journal, JournalQuestionCategory } from "@/db/schema";
 import type {
   JournalMoodRating,
   JournalQuestionNumber,
@@ -48,18 +44,4 @@ export type DailyQuestionSelectionResult = {
   date: string;
   created: boolean;
   questions: SelectedDailyQuestion[];
-};
-
-export type DailyQuestionWithProgress = SelectedDailyQuestion & {
-  answer: JournalAnswer | null;
-};
-
-export type JournalStartResult = {
-  resumed: boolean;
-  journal: Journal;
-  questions: DailyQuestionWithProgress[];
-  progress: {
-    answeredCount: number;
-    totalQuestions: number;
-  };
 };
