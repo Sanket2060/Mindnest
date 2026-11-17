@@ -42,16 +42,16 @@ The UI should communicate this briefly and calmly without exposing technical imp
 After five answered questions:
 
 1. Generate a concise journal summary from the session.
-2. Suggest an emotion that reflects the entry.
-3. Let the user edit the summary and change or remove the suggested emotion.
+2. Suggest a mood rating from 1 (very sad) to 5 (very happy).
+3. Let the user edit the summary and mood rating.
 4. Save the final summary and mark the journal as completed in one transaction.
 
 ## Persistence rules
 
 - Journals and AI Chat remain completely independent.
 - Create a journal only when the user starts a session.
-- Allow no more than one journal per user per local calendar date.
-- Calculate the journal date using the user's intended timezone, not server UTC.
+- Allow no more than one journal per user per UTC calendar date.
+- Calculate the journal date from UTC consistently across the cron and journal APIs.
 - Store a question before its answer so unfinished sessions can resume safely.
 - Keep an unfinished journal associated with its original date when resumed later.
 - Mark a journal completed only when all five answers and the final summary have been saved successfully.

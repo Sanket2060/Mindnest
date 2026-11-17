@@ -75,6 +75,7 @@ export const journals = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     journalDate: date("journal_date", { mode: "string" }).notNull(),
     summary: text("summary"),
+    moodRating: smallint("mood_rating"),
     status: journalStatusEnum("status").notNull().default("in_progress"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -87,6 +88,10 @@ export const journals = pgTable(
   },
   (table) => [
     uniqueIndex("journals_user_date_idx").on(table.userId, table.journalDate),
+    check(
+      "journals_mood_rating_check",
+      sql`${table.moodRating} between 1 and 5`,
+    ),
   ],
 );
 
