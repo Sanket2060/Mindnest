@@ -2,6 +2,10 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { dailyJournalQuestions, journalQuestionBank } from "@/db/schema";
 import type { JournalQuestionCategory } from "@/db/schema";
+import type {
+  DailyQuestionSelectionResult,
+  SelectedDailyQuestion,
+} from "@/features/journal/types";
 
 const QUESTIONS_PER_DAY = 2;
 
@@ -9,19 +13,6 @@ type QuestionCandidate = {
   id: number;
   question: string;
   category: JournalQuestionCategory;
-};
-
-export type SelectedDailyQuestion = {
-  order: number;
-  id: number;
-  question: string;
-  category: JournalQuestionCategory;
-};
-
-export type DailyQuestionSelectionResult = {
-  date: string;
-  created: boolean;
-  questions: SelectedDailyQuestion[];
 };
 
 export class InsufficientJournalQuestionsError extends Error {

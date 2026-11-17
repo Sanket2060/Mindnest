@@ -68,3 +68,11 @@ The `/journal` page currently implements the welcome screen, the transition into
 - The selector is idempotent and chooses two active questions randomly from two different fixed categories.
 - Question categories are constrained by a PostgreSQL enum: `positive`, `challenge`, `reflection`, and `gratitude`.
 - A run fails without creating an incomplete selection when fewer than two active categories are available.
+
+## Starting or resuming a journal
+
+- `POST /api/journals/start` starts or resumes the current user's journal for the current UTC date.
+- The `(user_id, journal_date)` database constraint guarantees one journal per user per day, including during concurrent requests.
+- The endpoint ensures the day's two questions exist, creates the journal only when needed, and returns saved answers alongside their matching questions.
+- A new journal returns `201`; a resumed journal returns `200`.
+- Until authentication is added, the endpoint uses the same temporary user UUID as the existing chat API.
