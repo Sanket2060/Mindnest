@@ -77,3 +77,10 @@ The `/journal` page currently implements the welcome screen, the transition into
 - Its workflow snapshot includes the persisted questions and answers, the current stage and question, and progress out of five questions.
 - A new journal returns `201`; a resumed journal returns `200`.
 - Until authentication is added, the endpoint uses the same temporary user UUID as the existing chat API.
+
+## Submitting answers
+
+- `POST /api/journals/:id/answers` stores one answer at a time.
+- The current implementation accepts Q1, saves it once, and returns Q2 as the current question.
+- Identical Q1 retries are idempotent; attempts to change Q1 after advancing return `409`.
+- Later question submissions remain unavailable until their corresponding workflow steps are implemented.

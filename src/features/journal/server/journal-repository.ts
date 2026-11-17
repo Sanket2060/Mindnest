@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { journalAnswers, journals, users } from "@/db/schema";
 import type { SelectedDailyQuestion } from "@/features/journal/types";
@@ -36,6 +36,16 @@ export const JournalRepository = {
     return journal ?? null;
   },
 
+  async findByIdForUser(journalId: string, userId: string) {
+    const [journal] = await db
+      .select()
+      .from(journals)
+      .where(and(eq(journals.id, journalId), eq(journals.userId, userId)))
+      .limit(1);
+
+    return journal ?? null;
+  },
+
   async addQuestionsIfMissing(
     journalId: string,
     questions: SelectedDailyQuestion[],
@@ -62,5 +72,40 @@ export const JournalRepository = {
       .from(journalAnswers)
       .where(eq(journalAnswers.journalId, journalId))
       .orderBy(asc(journalAnswers.questionNumber));
+  },
+
+  async getAnswer(journalId: string, questionNumber: number) {
+    const [answer] = await db
+      .select()
+      .from(journalAnswers)
+      .where(
+        and(
+          eq(journalAnswers.journalId, journalId),
+          eq(journalAnswers.questionNumber, questionNumber),
+        ),
+      )
+      .limit(1);
+
+    return answer ?? null;
+  },
+
+  async saveAnswerIfUnanswered(
+    journalId: string,
+    questionNumber: number,
+    answerText: string,
+  ) {
+    const [answer] = await db
+      .update(journalAnswers)
+      .set({ answerText, updatedAt: new Date() })
+      .where(
+        and(
+          eq(journalAnswers.journalId, journalId),
+          eq(journalAnswers.questionNumber, questionNumber),
+          isNull(journalAnswers.answerText),
+        ),
+      )
+      .returning();
+
+    return answer ?? null;
   },
 };

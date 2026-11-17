@@ -1,5 +1,7 @@
 export const JOURNAL_QUESTION_COUNT = 5 as const;
 
+export const TEMPORARY_CURRENT_USER_ID = "00000000-0000-0000-0000-000000000000";
+
 export const JOURNAL_QUESTION_NUMBERS = [1, 2, 3, 4, 5] as const;
 
 export const FINAL_JOURNAL_QUESTION =
