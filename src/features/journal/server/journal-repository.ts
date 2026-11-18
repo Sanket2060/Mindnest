@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { journalAnswers, journals, users } from "@/db/schema";
+import type { Journal, JournalAnswer } from "@/db/schema";
 import type { SelectedDailyQuestion } from "@/features/journal/types";
 
 export const JournalRepository = {
@@ -14,7 +15,10 @@ export const JournalRepository = {
     return Boolean(user);
   },
 
-  async createIfMissing(userId: string, journalDate: string) {
+  async createIfMissing(
+    userId: string,
+    journalDate: string,
+  ): Promise<Journal | null> {
     const [journal] = await db
       .insert(journals)
       .values({ userId, journalDate })
@@ -24,7 +28,10 @@ export const JournalRepository = {
     return journal ?? null;
   },
 
-  async findByUserAndDate(userId: string, journalDate: string) {
+  async findByUserAndDate(
+    userId: string,
+    journalDate: string,
+  ): Promise<Journal | null> {
     const [journal] = await db
       .select()
       .from(journals)
@@ -36,7 +43,10 @@ export const JournalRepository = {
     return journal ?? null;
   },
 
-  async findByIdForUser(journalId: string, userId: string) {
+  async findByIdForUser(
+    journalId: string,
+    userId: string,
+  ): Promise<Journal | null> {
     const [journal] = await db
       .select()
       .from(journals)
@@ -74,7 +84,10 @@ export const JournalRepository = {
       .orderBy(asc(journalAnswers.questionNumber));
   },
 
-  async getAnswer(journalId: string, questionNumber: number) {
+  async getAnswer(
+    journalId: string,
+    questionNumber: number,
+  ): Promise<JournalAnswer | null> {
     const [answer] = await db
       .select()
       .from(journalAnswers)
@@ -93,7 +106,7 @@ export const JournalRepository = {
     journalId: string,
     questionNumber: number,
     answerText: string,
-  ) {
+  ): Promise<JournalAnswer | null> {
     const [answer] = await db
       .update(journalAnswers)
       .set({ answerText, updatedAt: new Date() })
