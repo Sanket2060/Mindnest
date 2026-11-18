@@ -1,4 +1,7 @@
-import { isJournalQuestionNumber } from "@/features/journal/constants";
+import {
+  FINAL_JOURNAL_QUESTION,
+  isJournalQuestionNumber,
+} from "@/features/journal/constants";
 import type { JournalWorkflowSnapshot } from "@/features/journal/types";
 import type { SubmitJournalAnswerInput } from "@/features/journal/validation";
 import {
@@ -28,7 +31,7 @@ function getGeneratedQuestionNumber(
 //checks all the previous questions have been answered before allowing the user to answer the current question
 async function requirePreviousAnswers(
   journalId: string,
-  questionNumber: 1 | 2 | 3,
+  questionNumber: 1 | 2 | 3 | 4,
 ) {
   if (questionNumber === 1) return;
 
@@ -68,15 +71,15 @@ async function ensureGeneratedQuestion(
   const answers = await JournalRepository.getAnswers(journalId);
   const context = answers.flatMap((answer) =>
     answer.questionNumber < questionNumber &&
-      isJournalQuestionNumber(answer.questionNumber) &&
-      answer.answerText?.trim()
+    isJournalQuestionNumber(answer.questionNumber) &&
+    answer.answerText?.trim()
       ? [
-        {
-          number: answer.questionNumber,
-          questionText: answer.questionText,
-          answerText: answer.answerText,
-        },
-      ]
+          {
+            number: answer.questionNumber,
+            questionText: answer.questionText,
+            answerText: answer.answerText,
+          },
+        ]
       : [],
   );
 
@@ -88,13 +91,45 @@ async function ensureGeneratedQuestion(
 
   const questionText = await JournalAiService.generateFollowUpQuestion(context);
 
-  return JournalRepository.addGeneratedQuestionIfMissing(
+  return JournalRepository.addQuestionIfMissing(
     journalId,
     questionNumber,
     questionText,
   );
 }
 
+async function ensureClosingQuestion(journalId: string) {
+  const existingQuestion = await JournalRepository.getAnswer(journalId, 5);
+
+  if (existingQuestion) {
+    return existingQuestion;
+  }
+
+  return JournalRepository.addQuestionIfMissing(
+    journalId,
+    5,
+    FINAL_JOURNAL_QUESTION,
+  );
+}
+
+async function ensureNextQuestionAfterAnswer(
+  journalId: string,
+  answeredQuestionNumber: 1 | 2 | 3 | 4,
+) {
+  const generatedQuestionNumber = getGeneratedQuestionNumber(
+    answeredQuestionNumber,
+  );
+
+  if (generatedQuestionNumber) {
+    return ensureGeneratedQuestion(journalId, generatedQuestionNumber);
+  }
+
+  if (answeredQuestionNumber === 4) {
+    return ensureClosingQuestion(journalId);
+  }
+}
+
+//answer sent by user handler
 export async function submitJournalAnswer(
   userId: string,
   journalId: string,
@@ -114,7 +149,8 @@ export async function submitJournalAnswer(
   if (
     input.questionNumber !== 1 &&
     input.questionNumber !== 2 &&
-    input.questionNumber !== 3
+    input.questionNumber !== 3 &&
+    input.questionNumber !== 4
   ) {
     throw new JournalWorkflowConflictError(
       "This question is not available yet.",
@@ -138,13 +174,7 @@ export async function submitJournalAnswer(
 
   if (question.answerText !== null) {
     if (question.answerText === input.answerText) {
-      const generatedQuestionNumber = getGeneratedQuestionNumber(
-        input.questionNumber,
-      );
-
-      if (generatedQuestionNumber) {
-        await ensureGeneratedQuestion(journalId, generatedQuestionNumber);
-      }
+      await ensureNextQuestionAfterAnswer(journalId, input.questionNumber);
 
       return getJournalWorkflowSnapshot(userId, journalId);
     }
@@ -173,13 +203,7 @@ export async function submitJournalAnswer(
     }
   }
 
-  const generatedQuestionNumber = getGeneratedQuestionNumber(
-    input.questionNumber,
-  );
-
-  if (generatedQuestionNumber) {
-    await ensureGeneratedQuestion(journalId, generatedQuestionNumber);
-  }
+  await ensureNextQuestionAfterAnswer(journalId, input.questionNumber);
 
   return getJournalWorkflowSnapshot(userId, journalId);
 }

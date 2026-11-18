@@ -76,7 +76,7 @@ export const JournalRepository = {
       });
   },
 
-  async addGeneratedQuestionIfMissing(
+  async addQuestionIfMissing(
     journalId: string,
     questionNumber: number,
     questionText: string,
@@ -96,7 +96,7 @@ export const JournalRepository = {
     const existingQuestion = await this.getAnswer(journalId, questionNumber);
 
     if (!existingQuestion) {
-      throw new Error("Generated journal question could not be saved.");
+      throw new Error("Journal question could not be saved.");
     }
 
     return existingQuestion;
