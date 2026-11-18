@@ -63,32 +63,40 @@ describe("submitJournalAnswer", () => {
   let q1: JournalAnswer;
   let q2: JournalAnswer;
   let q3: JournalAnswer | null;
+  let q4: JournalAnswer | null;
 
   beforeEach(() => {
     q1 = createQuestion(1);
     q2 = createQuestion(2);
     q3 = null;
+    q4 = null;
 
     vi.mocked(JournalRepository.findByIdForUser).mockResolvedValue(journal);
     vi.mocked(JournalRepository.getAnswer).mockImplementation(
       async (_journalId, questionNumber) => {
         if (questionNumber === 1) return q1;
         if (questionNumber === 2) return q2;
-        return q3;
+        if (questionNumber === 3) return q3;
+        return q4;
       },
     );
-    vi.mocked(JournalRepository.getAnswers).mockImplementation(async () =>
-      q3 ? [q1, q2, q3] : [q1, q2],
-    );
+    vi.mocked(JournalRepository.getAnswers).mockImplementation(async () => [
+      q1,
+      q2,
+      ...(q3 ? [q3] : []),
+      ...(q4 ? [q4] : []),
+    ]);
     vi.mocked(JournalRepository.saveAnswerIfUnanswered).mockImplementation(
       async (_journalId, questionNumber, answerText) => {
-        const question = questionNumber === 1 ? q1 : q2;
+        const question =
+          questionNumber === 1 ? q1 : questionNumber === 2 ? q2 : q3;
 
-        if (question.answerText !== null) return null;
+        if (!question || question.answerText !== null) return null;
 
         const savedQuestion = { ...question, answerText };
         if (questionNumber === 1) q1 = savedQuestion;
         if (questionNumber === 2) q2 = savedQuestion;
+        if (questionNumber === 3) q3 = savedQuestion;
         return savedQuestion;
       },
     );
@@ -98,11 +106,13 @@ describe("submitJournalAnswer", () => {
     vi.mocked(
       JournalRepository.addGeneratedQuestionIfMissing,
     ).mockImplementation(async (_journalId, questionNumber, questionText) => {
-      q3 ??= {
-        ...createQuestion(questionNumber),
-        questionText,
-      };
-      return q3;
+      if (questionNumber === 3) {
+        q3 ??= { ...createQuestion(3), questionText };
+        return q3;
+      }
+
+      q4 ??= { ...createQuestion(4), questionText };
+      return q4;
     });
   });
 
@@ -225,6 +235,101 @@ describe("submitJournalAnswer", () => {
       submitJournalAnswer(USER_ID, JOURNAL_ID, {
         questionNumber: 2,
         answerText: "Changed answer",
+      }),
+    ).rejects.toBeInstanceOf(JournalWorkflowConflictError);
+  });
+
+  it("rejects Q3 when Q2 has not been answered", async () => {
+    q1 = createQuestion(1, "It was a calm day.");
+    q3 = createQuestion(3);
+
+    await expect(
+      submitJournalAnswer(USER_ID, JOURNAL_ID, {
+        questionNumber: 3,
+        answerText: "Too early",
+      }),
+    ).rejects.toBeInstanceOf(JournalWorkflowConflictError);
+    expect(JournalAiService.generateFollowUpQuestion).not.toHaveBeenCalled();
+  });
+
+  it("rejects Q3 when Q1 is missing even if Q2 has an answer", async () => {
+    q2 = createQuestion(2, "A quiet walk helped.");
+    q3 = createQuestion(3);
+
+    await expect(
+      submitJournalAnswer(USER_ID, JOURNAL_ID, {
+        questionNumber: 3,
+        answerText: "Too early",
+      }),
+    ).rejects.toBeInstanceOf(JournalWorkflowConflictError);
+    expect(JournalRepository.saveAnswerIfUnanswered).not.toHaveBeenCalled();
+  });
+
+  it("saves Q3, generates Q4 from Q1-Q3, and advances to Q4", async () => {
+    q1 = createQuestion(1, "It was a calm day.");
+    q2 = createQuestion(2, "A quiet walk helped.");
+    q3 = createQuestion(3);
+
+    const result = await submitJournalAnswer(USER_ID, JOURNAL_ID, {
+      questionNumber: 3,
+      answerText: "It gave me space to think.",
+    });
+
+    expect(JournalAiService.generateFollowUpQuestion).toHaveBeenCalledWith([
+      expect.objectContaining({ number: 1, answerText: q1.answerText }),
+      expect.objectContaining({ number: 2, answerText: q2.answerText }),
+      expect.objectContaining({
+        number: 3,
+        answerText: "It gave me space to think.",
+      }),
+    ]);
+    expect(
+      JournalRepository.addGeneratedQuestionIfMissing,
+    ).toHaveBeenCalledWith(JOURNAL_ID, 4, "What helped you feel calm today?");
+    expect(result.currentQuestion?.number).toBe(4);
+    expect(result.progress.answeredCount).toBe(3);
+  });
+
+  it("returns the stored Q4 on an identical Q3 retry without calling AI", async () => {
+    q1 = createQuestion(1, "It was a calm day.");
+    q2 = createQuestion(2, "A quiet walk helped.");
+    q3 = createQuestion(3, "It gave me space to think.");
+    q4 = createQuestion(4);
+
+    const result = await submitJournalAnswer(USER_ID, JOURNAL_ID, {
+      questionNumber: 3,
+      answerText: "It gave me space to think.",
+    });
+
+    expect(result.currentQuestion?.number).toBe(4);
+    expect(JournalAiService.generateFollowUpQuestion).not.toHaveBeenCalled();
+  });
+
+  it("keeps Q3 saved when Q4 generation fails so the request can be retried", async () => {
+    q1 = createQuestion(1, "It was a calm day.");
+    q2 = createQuestion(2, "A quiet walk helped.");
+    q3 = createQuestion(3);
+    vi.mocked(JournalAiService.generateFollowUpQuestion).mockRejectedValue(
+      new Error("AI unavailable"),
+    );
+
+    await expect(
+      submitJournalAnswer(USER_ID, JOURNAL_ID, {
+        questionNumber: 3,
+        answerText: "It gave me space to think.",
+      }),
+    ).rejects.toThrow("AI unavailable");
+    expect(q3.answerText).toBe("It gave me space to think.");
+    expect(
+      JournalRepository.addGeneratedQuestionIfMissing,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("rejects Q4 until its workflow step is implemented", async () => {
+    await expect(
+      submitJournalAnswer(USER_ID, JOURNAL_ID, {
+        questionNumber: 4,
+        answerText: "Not available yet",
       }),
     ).rejects.toBeInstanceOf(JournalWorkflowConflictError);
   });

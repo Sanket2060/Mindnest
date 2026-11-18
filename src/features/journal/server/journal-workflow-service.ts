@@ -1,5 +1,6 @@
-import type { SubmitJournalAnswerInput } from "@/features/journal/validation";
+import { isJournalQuestionNumber } from "@/features/journal/constants";
 import type { JournalWorkflowSnapshot } from "@/features/journal/types";
+import type { SubmitJournalAnswerInput } from "@/features/journal/validation";
 import {
   getJournalWorkflowSnapshot,
   JournalNotFoundError,
@@ -14,29 +15,74 @@ export class JournalWorkflowConflictError extends Error {
   }
 }
 
-async function ensureThirdQuestion(journalId: string) {
-  const existingQ3 = await JournalRepository.getAnswer(journalId, 3);
+type GeneratedQuestionNumber = 3 | 4;
 
-  if (existingQ3) {
-    return existingQ3;
+function getGeneratedQuestionNumber(
+  answeredQuestionNumber: number,
+): GeneratedQuestionNumber | null {
+  if (answeredQuestionNumber === 2) return 3;
+  if (answeredQuestionNumber === 3) return 4;
+  return null;
+}
+
+//checks all the previous questions have been answered before allowing the user to answer the current question
+async function requirePreviousAnswers(
+  journalId: string,
+  questionNumber: 1 | 2 | 3,
+) {
+  if (questionNumber === 1) return;
+
+  const answers = await JournalRepository.getAnswers(journalId);
+
+  for (
+    let requiredNumber = 1;
+    requiredNumber < questionNumber;
+    requiredNumber++
+  ) {
+    const requiredAnswer = answers.find(
+      (answer) => answer.questionNumber === requiredNumber,
+    );
+
+    if (!requiredAnswer?.answerText?.trim()) {
+      throw new JournalWorkflowConflictError(
+        `Q${requiredNumber} must be answered before Q${questionNumber}.`,
+      );
+    }
+  }
+}
+
+// Ensures that a generated question exists for the given journal and question number.if not it generates the question and saves it to the database.
+async function ensureGeneratedQuestion(
+  journalId: string,
+  questionNumber: GeneratedQuestionNumber,
+) {
+  const existingQuestion = await JournalRepository.getAnswer(
+    journalId,
+    questionNumber,
+  );
+
+  if (existingQuestion) {
+    return existingQuestion;
   }
 
   const answers = await JournalRepository.getAnswers(journalId);
-  const context = answers
-    .filter(
-      (answer) =>
-        (answer.questionNumber === 1 || answer.questionNumber === 2) &&
-        Boolean(answer.answerText?.trim()),
-    )
-    .map((answer) => ({
-      number: answer.questionNumber as 1 | 2,
-      questionText: answer.questionText,
-      answerText: answer.answerText,
-    }));
+  const context = answers.flatMap((answer) =>
+    answer.questionNumber < questionNumber &&
+      isJournalQuestionNumber(answer.questionNumber) &&
+      answer.answerText?.trim()
+      ? [
+        {
+          number: answer.questionNumber,
+          questionText: answer.questionText,
+          answerText: answer.answerText,
+        },
+      ]
+      : [],
+  );
 
-  if (context.length !== 2) {
+  if (context.length !== questionNumber - 1) {
     throw new JournalWorkflowConflictError(
-      "Q1 and Q2 must be answered before generating Q3.",
+      `Q1 through Q${questionNumber - 1} must be answered before generating Q${questionNumber}.`,
     );
   }
 
@@ -44,7 +90,7 @@ async function ensureThirdQuestion(journalId: string) {
 
   return JournalRepository.addGeneratedQuestionIfMissing(
     journalId,
-    3,
+    questionNumber,
     questionText,
   );
 }
@@ -65,7 +111,11 @@ export async function submitJournalAnswer(
       "A completed journal cannot accept new answers.",
     );
   }
-  if (input.questionNumber !== 1 && input.questionNumber !== 2) {
+  if (
+    input.questionNumber !== 1 &&
+    input.questionNumber !== 2 &&
+    input.questionNumber !== 3
+  ) {
     throw new JournalWorkflowConflictError(
       "This question is not available yet.",
     );
@@ -82,18 +132,18 @@ export async function submitJournalAnswer(
     );
   }
 
-  if (input.questionNumber === 2) {
-    const q1 = await JournalRepository.getAnswer(journalId, 1);
-
-    if (!q1?.answerText?.trim()) {
-      throw new JournalWorkflowConflictError("Q1 must be answered before Q2.");
-    }
+  if (input.questionNumber > 1) {
+    await requirePreviousAnswers(journalId, input.questionNumber);
   }
 
   if (question.answerText !== null) {
     if (question.answerText === input.answerText) {
-      if (input.questionNumber === 2) {
-        await ensureThirdQuestion(journalId);
+      const generatedQuestionNumber = getGeneratedQuestionNumber(
+        input.questionNumber,
+      );
+
+      if (generatedQuestionNumber) {
+        await ensureGeneratedQuestion(journalId, generatedQuestionNumber);
       }
 
       return getJournalWorkflowSnapshot(userId, journalId);
@@ -123,8 +173,12 @@ export async function submitJournalAnswer(
     }
   }
 
-  if (input.questionNumber === 2) {
-    await ensureThirdQuestion(journalId);
+  const generatedQuestionNumber = getGeneratedQuestionNumber(
+    input.questionNumber,
+  );
+
+  if (generatedQuestionNumber) {
+    await ensureGeneratedQuestion(journalId, generatedQuestionNumber);
   }
 
   return getJournalWorkflowSnapshot(userId, journalId);
