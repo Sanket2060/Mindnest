@@ -81,6 +81,9 @@ The `/journal` page currently implements the welcome screen, the transition into
 ## Submitting answers
 
 - `POST /api/journals/:id/answers` stores one answer at a time.
-- The current implementation accepts Q1, saves it once, and returns Q2 as the current question.
-- Identical Q1 retries are idempotent; attempts to change Q1 after advancing return `409`.
-- Later question submissions remain unavailable until their corresponding workflow steps are implemented.
+- The current implementation accepts Q1 and Q2 in order and saves each answer once.
+- Submitting Q2 generates a context-aware Q3 from Q1 and Q2 with Gemini, stores Q3, and returns it as the current question.
+- Identical retries are idempotent. If Q2 was saved but AI generation failed, retrying Q2 safely attempts Q3 generation again.
+- Attempts to change an answer after advancing return `409`.
+- The unique journal/question-number constraint prevents concurrent Q2 submissions from storing duplicate Q3 rows.
+- Q3 and later answer submissions remain unavailable until their corresponding workflow steps are implemented.

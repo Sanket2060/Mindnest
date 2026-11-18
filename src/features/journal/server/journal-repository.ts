@@ -76,6 +76,32 @@ export const JournalRepository = {
       });
   },
 
+  async addGeneratedQuestionIfMissing(
+    journalId: string,
+    questionNumber: number,
+    questionText: string,
+  ): Promise<JournalAnswer> {
+    const [insertedQuestion] = await db
+      .insert(journalAnswers)
+      .values({ journalId, questionNumber, questionText })
+      .onConflictDoNothing({
+        target: [journalAnswers.journalId, journalAnswers.questionNumber],
+      })
+      .returning();
+
+    if (insertedQuestion) {
+      return insertedQuestion;
+    }
+
+    const existingQuestion = await this.getAnswer(journalId, questionNumber);
+
+    if (!existingQuestion) {
+      throw new Error("Generated journal question could not be saved.");
+    }
+
+    return existingQuestion;
+  },
+
   async getAnswers(journalId: string) {
     return db
       .select()
