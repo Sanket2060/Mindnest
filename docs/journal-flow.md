@@ -81,11 +81,12 @@ The `/journal` page currently implements the welcome screen, the transition into
 ## Submitting answers
 
 - `POST /api/journals/:id/answers` stores one answer at a time.
-- The current implementation accepts Q1 through Q4 in order and saves each answer once.
+- The current implementation accepts Q1 through Q5 in order and saves each answer once.
 - Submitting Q2 generates a context-aware Q3 from Q1 and Q2 with Gemini, stores Q3, and returns it as the current question.
 - Submitting Q3 generates a context-aware Q4 from Q1 through Q3 with Gemini, stores Q4, and returns it as the current question.
 - Submitting Q4 stores the fixed closing Q5 and returns it without making an AI call.
+- Submitting Q5 generates an editable first-person summary and a suggested mood rating from Q1 through Q5, then stores both while leaving the journal `in_progress` for review.
 - Identical retries are idempotent. If an answer was saved but AI generation failed, retrying that answer safely attempts the missing question generation again.
 - Attempts to change an answer after advancing return `409`.
 - The unique journal/question-number constraint prevents concurrent submissions from storing duplicate workflow-question rows.
-- Q5 answer submission remains unavailable until summary and mood generation are implemented.
+- A generated review survives refreshes. Only the explicit final Save action in the next workflow step may edit the review and mark the journal as `completed`.

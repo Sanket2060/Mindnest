@@ -33,6 +33,11 @@ export type JournalWorkflowStartResult = JournalWorkflowSnapshot & {
   resumed: boolean;
 };
 
+export type GeneratedJournalReview = {
+  summary: string;
+  moodRating: JournalMoodRating;
+};
+
 export type SelectedDailyQuestion = {
   order: number;
   id: number;
