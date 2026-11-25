@@ -58,7 +58,9 @@ After five answered questions:
 
 ## Current implementation boundary
 
-The `/journal` page currently implements the welcome screen, the transition into question 1, and browser-provided live speech recognition. Adaptive question generation, spoken question playback, answer confirmation, persistence, summary generation, emotion suggestion, and resume behavior are future integration work.
+The backend workflow is implemented from journal start through final completion. It persists every question and answer, generates Q3 and Q4, creates the review after Q5, and supports final summary and mood editing before completion.
+
+The `/journal` page still needs to be connected to these HTTP endpoints. Spoken question playback and frontend resume/review rendering remain frontend integration work.
 
 ## Daily question scheduling
 
@@ -97,3 +99,66 @@ The `/journal` page currently implements the welcome screen, the transition into
 - Completion requires the generated review draft and all five persisted answers.
 - The final summary, mood, `completed` status, and completion timestamp are written atomically.
 - An identical retry returns the completed journal; attempts to change an already completed journal return `409`.
+
+## Final state-machine contract
+
+| Current action  | Required persisted state       | Result                                                        | AI call         |
+| --------------- | ------------------------------ | ------------------------------------------------------------- | --------------- |
+| Start or resume | Current user's UTC-day journal | Returns Q1 or the first unanswered question                   | No              |
+| Answer Q1       | Q1 exists                      | Saves Q1 and returns Q2                                       | No              |
+| Answer Q2       | Q1 is answered                 | Saves Q2, stores Q3, and returns Q3                           | Generate Q3     |
+| Answer Q3       | Q1–Q2 are answered             | Saves Q3, stores Q4, and returns Q4                           | Generate Q4     |
+| Answer Q4       | Q1–Q3 are answered             | Saves Q4, stores fixed Q5, and returns Q5                     | No              |
+| Answer Q5       | Q1–Q4 are answered             | Saves Q5, stores summary and mood draft, and returns `review` | Generate review |
+| Complete        | Q1–Q5 and review draft exist   | Atomically saves edits and returns `completed`                | No              |
+
+The workflow makes exactly three AI calls during a successful journal: after Q2, after Q3, and after Q5. It does not use WebSockets; ordinary HTTP requests are sufficient because each answer is submitted separately.
+
+### Persistence and retry rules
+
+- Each question is stored in `journal_answers` before it is returned, so Q1–Q5 and their answers survive refreshes.
+- A question cannot be answered until every earlier question has an answer.
+- Once the workflow advances, an earlier answer is locked. Repeating the identical answer is treated as a safe retry; sending different text returns `409`.
+- If an AI call fails after an answer is saved, repeating the identical submission retries only the missing generation step.
+- Existing generated questions and review drafts are reused, preventing successful retries from making extra AI calls.
+- The generated summary and mood remain editable while the journal is in `review`. Final completion locks the accepted values.
+
+## HTTP API contracts
+
+| Endpoint                          | Success response                                            |
+| --------------------------------- | ----------------------------------------------------------- |
+| `GET /api/cron/journal-questions` | Daily question selection, `200`                             |
+| `POST /api/journals/start`        | Workflow snapshot, `201` when created or `200` when resumed |
+| `POST /api/journals/:id/answers`  | Updated workflow snapshot, `200`                            |
+| `POST /api/journals/:id/complete` | Completed workflow snapshot, `200`                          |
+
+All journal API errors use one shape:
+
+```json
+{
+  "error": {
+    "code": "JOURNAL_CONFLICT",
+    "message": "Human-readable explanation.",
+    "details": {}
+  }
+}
+```
+
+`details` is optional and is currently included for request-validation failures. Stable error codes are:
+
+- `INVALID_REQUEST`
+- `USER_NOT_FOUND`
+- `JOURNAL_NOT_FOUND`
+- `JOURNAL_CONFLICT`
+- `DAILY_QUESTIONS_UNAVAILABLE`
+- `UNAUTHORIZED`
+- `CRON_NOT_CONFIGURED`
+- `INTERNAL_ERROR`
+
+## Temporary user and authentication boundary
+
+The journal routes currently use the server-side constant `TEMPORARY_CURRENT_USER_ID`, whose value is `00000000-0000-0000-0000-000000000000`. The client does not choose or send this ID.
+
+This is temporary development behavior. When authentication is added, each route must obtain the user ID from the verified server session and pass it to the existing services. The services and repository already scope journal reads and writes by `userId`; they must never trust a user ID supplied in the request body or URL.
+
+The temporary database user must exist while this development boundary is active. The constant should be removed once every journal route is protected by authenticated session lookup.

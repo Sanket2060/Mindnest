@@ -3,6 +3,7 @@ import {
   InsufficientJournalQuestionsError,
   selectTodayJournalQuestions,
 } from "@/features/journal/server/daily-question-service";
+import { journalApiError } from "@/features/journal/server/journal-api-response";
 
 export const runtime = "nodejs"; //this endpoint will run on nodejs runtime
 export const dynamic = "force-dynamic"; //this endpoint will recalculate the value everytime the user hits the endpoint, so it should be dynamic
@@ -25,14 +26,15 @@ export async function GET(request: Request) {
 
   if (!secret) {
     console.error("CRON_SECRET is not configured.");
-    return Response.json(
-      { error: "Cron endpoint is not configured." },
-      { status: 500 },
+    return journalApiError(
+      "CRON_NOT_CONFIGURED",
+      "Cron endpoint is not configured.",
+      500,
     );
   }
 
   if (!isAuthorized(request, secret)) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
+    return journalApiError("UNAUTHORIZED", "Unauthorized.", 401);
   }
 
   try {
@@ -40,13 +42,14 @@ export async function GET(request: Request) {
     return Response.json(result);
   } catch (error) {
     if (error instanceof InsufficientJournalQuestionsError) {
-      return Response.json({ error: error.message }, { status: 503 });
+      return journalApiError("DAILY_QUESTIONS_UNAVAILABLE", error.message, 503);
     }
 
     console.error("Failed to select today's journal questions:", error);
-    return Response.json(
-      { error: "Failed to select today's journal questions." },
-      { status: 500 },
+    return journalApiError(
+      "INTERNAL_ERROR",
+      "Failed to select today's journal questions.",
+      500,
     );
   }
 }

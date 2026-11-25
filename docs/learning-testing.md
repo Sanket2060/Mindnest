@@ -109,6 +109,74 @@ The sequence is:
 4. `mockResolvedValue()` defines what the fake function returns.
 5. The test calls the production code and checks the result and interaction.
 
+## Journal state-machine test
+
+The journal state-machine test is located at:
+
+```text
+src/features/journal/server/journal-state-machine.test.ts
+```
+
+It tests the complete backend workflow as one connected sequence:
+
+```text
+Q1 → Q2 → generate Q3 → generate Q4 → fixed Q5
+→ generate review → edit review → complete journal
+```
+
+This is broader than a normal unit test because it calls the real journal workflow, snapshot, and completion services together. It verifies that the workflow moves through its states correctly rather than checking only one isolated function.
+
+The test verifies that:
+
+- Q1 through Q5 remain available when the workflow snapshot is loaded again, which simulates refreshing and resuming.
+- Questions cannot be answered out of order.
+- Earlier answers become locked after the workflow advances.
+- Repeating an identical submission is a safe retry.
+- Successful retries do not create extra AI calls.
+- Q3 is generated after Q2.
+- Q4 is generated after Q3.
+- The summary and mood are generated after Q5.
+- Exactly three AI operations occur during a successful journal.
+- The generated summary and mood can be edited before final completion.
+- The final journal reaches the `completed` state.
+
+### What is mocked
+
+The test uses an in-memory representation of journal rows and mocks these external boundaries:
+
+```text
+Journal services → mocked repository → no real Neon database
+Journal services → mocked AI service → no real Gemini request
+```
+
+The repository mock behaves like persistent storage for the duration of the test. This lets later workflow calls and snapshot reloads see questions and answers saved by earlier calls.
+
+The AI mock returns predictable Q3, Q4, summary, and mood results. This keeps the test fast, repeatable, free of network failures, and free of API costs.
+
+### Why it is not a full E2E test
+
+The state-machine test is an end-to-end test of the backend **workflow logic**, but it is not a complete browser-to-database E2E test.
+
+It does not verify:
+
+- Real Neon database queries
+- Real Gemini requests
+- A running Next.js HTTP server
+- Browser and frontend behavior
+- Speech recognition
+- Deployment environment variables
+
+The test levels can be remembered like this:
+
+| Test level         | What it verifies                                                    |
+| ------------------ | ------------------------------------------------------------------- |
+| Unit test          | One function or service in isolation                                |
+| State-machine test | The complete journal workflow with mocked external boundaries       |
+| Integration test   | Application code working with a real or dedicated test database/API |
+| Full E2E test      | Browser → HTTP API → database → visible result                      |
+
+The state-machine test gives strong confidence in sequencing and business rules. Integration and browser E2E tests are still needed later to verify the real external systems and user interface.
+
 ## Related commands
 
 ```powershell
@@ -125,4 +193,5 @@ Current examples can be found in:
 
 - `src/features/journal/server/journal-service.test.ts`
 - `src/features/journal/server/journal-workflow-service.test.ts`
+- `src/features/journal/server/journal-state-machine.test.ts`
 - `src/app/api/journals/[id]/answers/route.test.ts`

@@ -5,6 +5,7 @@ import {
   submitJournalAnswer,
 } from "@/features/journal/server/journal-workflow-service";
 import { submitJournalAnswerSchema } from "@/features/journal/validation";
+import { journalApiError } from "@/features/journal/server/journal-api-response";
 
 export async function POST(
   request: Request,
@@ -16,9 +17,11 @@ export async function POST(
     const validation = submitJournalAnswerSchema.safeParse(body);
 
     if (!validation.success) {
-      return Response.json(
-        { error: "Invalid input", details: validation.error.flatten() },
-        { status: 400 },
+      return journalApiError(
+        "INVALID_REQUEST",
+        "Invalid input.",
+        400,
+        validation.error.flatten(),
       );
     }
 
@@ -31,21 +34,22 @@ export async function POST(
     return Response.json(result);
   } catch (error) {
     if (error instanceof SyntaxError) {
-      return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+      return journalApiError("INVALID_REQUEST", "Invalid JSON body.", 400);
     }
 
     if (error instanceof JournalNotFoundError) {
-      return Response.json({ error: error.message }, { status: 404 });
+      return journalApiError("JOURNAL_NOT_FOUND", error.message, 404);
     }
 
     if (error instanceof JournalWorkflowConflictError) {
-      return Response.json({ error: error.message }, { status: 409 });
+      return journalApiError("JOURNAL_CONFLICT", error.message, 409);
     }
 
     console.error("Failed to submit journal answer:", error);
-    return Response.json(
-      { error: "Failed to submit journal answer." },
-      { status: 500 },
+    return journalApiError(
+      "INTERNAL_ERROR",
+      "Failed to submit journal answer.",
+      500,
     );
   }
 }

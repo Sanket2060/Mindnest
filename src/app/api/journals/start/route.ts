@@ -4,6 +4,7 @@ import {
   JournalUserNotFoundError,
   startOrResumeJournal,
 } from "@/features/journal/server/journal-service";
+import { journalApiError } from "@/features/journal/server/journal-api-response";
 
 export async function POST() {
   try {
@@ -12,17 +13,18 @@ export async function POST() {
     return Response.json(result, { status: result.resumed ? 200 : 201 });
   } catch (error) {
     if (error instanceof JournalUserNotFoundError) {
-      return Response.json({ error: error.message }, { status: 404 });
+      return journalApiError("USER_NOT_FOUND", error.message, 404);
     }
 
     if (error instanceof InsufficientJournalQuestionsError) {
-      return Response.json({ error: error.message }, { status: 503 });
+      return journalApiError("DAILY_QUESTIONS_UNAVAILABLE", error.message, 503);
     }
 
     console.error("Failed to start or resume journal:", error);
-    return Response.json(
-      { error: "Failed to start or resume journal." },
-      { status: 500 },
+    return journalApiError(
+      "INTERNAL_ERROR",
+      "Failed to start or resume journal.",
+      500,
     );
   }
 }

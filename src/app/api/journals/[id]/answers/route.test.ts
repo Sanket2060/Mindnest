@@ -8,7 +8,11 @@ import {
 import { POST } from "./route";
 
 vi.mock("@/features/journal/server/journal-service", () => ({
-  JournalNotFoundError: class JournalNotFoundError extends Error {},
+  JournalNotFoundError: class JournalNotFoundError extends Error {
+    constructor() {
+      super("Journal not found.");
+    }
+  },
 }));
 
 //vi.fn() creates a mock function that can be used to replace the original function during testing. It allows you to control the behavior of the function and track its calls and arguments.
@@ -88,6 +92,13 @@ describe("POST /api/journals/[id]/answers", () => {
     );
 
     expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: {
+        code: "INVALID_REQUEST",
+        message: "Invalid input.",
+        details: expect.any(Object),
+      },
+    });
     expect(submitJournalAnswer).not.toHaveBeenCalled();
   });
 
@@ -101,6 +112,9 @@ describe("POST /api/journals/[id]/answers", () => {
     );
 
     expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: { code: "INVALID_REQUEST", message: "Invalid JSON body." },
+    });
   });
 
   it("returns 404 when the journal is unavailable", async () => {
@@ -114,6 +128,9 @@ describe("POST /api/journals/[id]/answers", () => {
     );
 
     expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: { code: "JOURNAL_NOT_FOUND", message: "Journal not found." },
+    });
   });
 
   it("returns 409 for a workflow conflict", async () => {
@@ -127,5 +144,8 @@ describe("POST /api/journals/[id]/answers", () => {
     );
 
     expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({
+      error: { code: "JOURNAL_CONFLICT", message: "Conflict" },
+    });
   });
 });

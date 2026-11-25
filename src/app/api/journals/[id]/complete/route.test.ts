@@ -13,7 +13,11 @@ vi.mock("@/features/journal/server/journal-completion-service", () => ({
 }));
 
 vi.mock("@/features/journal/server/journal-service", () => ({
-  JournalNotFoundError: class JournalNotFoundError extends Error {},
+  JournalNotFoundError: class JournalNotFoundError extends Error {
+    constructor() {
+      super("Journal not found.");
+    }
+  },
 }));
 
 const JOURNAL_ID = "11111111-1111-1111-1111-111111111111";
@@ -62,6 +66,13 @@ describe("POST /api/journals/[id]/complete", () => {
     );
 
     expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: {
+        code: "INVALID_REQUEST",
+        message: "Invalid input.",
+        details: expect.any(Object),
+      },
+    });
     expect(completeJournal).not.toHaveBeenCalled();
   });
 
@@ -75,6 +86,9 @@ describe("POST /api/journals/[id]/complete", () => {
     );
 
     expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: { code: "INVALID_REQUEST", message: "Invalid JSON body." },
+    });
   });
 
   it("returns 404 when the journal is unavailable", async () => {
@@ -86,6 +100,9 @@ describe("POST /api/journals/[id]/complete", () => {
     );
 
     expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: { code: "JOURNAL_NOT_FOUND", message: "Journal not found." },
+    });
   });
 
   it("returns 409 when the journal cannot be completed", async () => {
@@ -99,5 +116,8 @@ describe("POST /api/journals/[id]/complete", () => {
     );
 
     expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({
+      error: { code: "JOURNAL_CONFLICT", message: "Review is not ready" },
+    });
   });
 });
