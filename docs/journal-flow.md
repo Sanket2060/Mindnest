@@ -89,4 +89,11 @@ The `/journal` page currently implements the welcome screen, the transition into
 - Identical retries are idempotent. If an answer was saved but AI generation failed, retrying that answer safely attempts the missing question generation again.
 - Attempts to change an answer after advancing return `409`.
 - The unique journal/question-number constraint prevents concurrent submissions from storing duplicate workflow-question rows.
-- A generated review survives refreshes. Only the explicit final Save action in the next workflow step may edit the review and mark the journal as `completed`.
+- A generated review survives refreshes. Only the explicit final Save action may edit the review and mark the journal as `completed`.
+
+## Completing a journal
+
+- `POST /api/journals/:id/complete` accepts the user's final edited `summary` and `moodRating`.
+- Completion requires the generated review draft and all five persisted answers.
+- The final summary, mood, `completed` status, and completion timestamp are written atomically.
+- An identical retry returns the completed journal; attempts to change an already completed journal return `409`.

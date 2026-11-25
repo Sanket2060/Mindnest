@@ -53,4 +53,53 @@ describe("JournalAiService", () => {
     );
     expect(question).toBe("What made that moment meaningful to you?");
   });
+
+  it("generates a structured journal summary and mood rating", async () => {
+    vi.mocked(generateText).mockResolvedValue({
+      output: {
+        summary: "Today I felt peaceful after talking with a friend.",
+        moodRating: 4,
+      },
+    } as Awaited<ReturnType<typeof generateText>>);
+
+    const review = await JournalAiService.generateJournalReview([
+      {
+        number: 1,
+        questionText: "How was your day?",
+        answerText: "It was peaceful.",
+      },
+      {
+        number: 2,
+        questionText: "What stood out?",
+        answerText: "A conversation with a friend.",
+      },
+      {
+        number: 3,
+        questionText: "How did that affect you?",
+        answerText: "I felt supported.",
+      },
+      {
+        number: 4,
+        questionText: "What will you remember?",
+        answerText: "Their kindness.",
+      },
+      {
+        number: 5,
+        questionText: "Anything else?",
+        answerText: "No, that captures it.",
+      },
+    ]);
+
+    expect(generateText).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instructions: expect.stringContaining("first person"),
+        prompt: expect.stringContaining("I felt supported."),
+        output: expect.any(Object),
+      }),
+    );
+    expect(review).toEqual({
+      summary: "Today I felt peaceful after talking with a friend.",
+      moodRating: 4,
+    });
+  });
 });
