@@ -8,12 +8,13 @@ import {
   MessageSquare,
   Mic,
   MicOff,
-  Plus,
   Sparkles,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { JournalWelcome } from "@/features/journal/components/journal-welcome";
+import { useJournalSession } from "@/features/journal/hooks/use-journal-session";
 
 type SpeechRecognitionEventLike = {
   results: ArrayLike<{
@@ -45,9 +46,10 @@ declare global {
 
 function JournalPage() {
   const router = useRouter();
+  const { snapshot, start, retryStart, isStarting, errorMessage } =
+    useJournalSession();
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [desktopHistoryOpen, setDesktopHistoryOpen] = useState(true);
-  const [sessionStarted, setSessionStarted] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [entry, setEntry] = useState("");
   const [speechError, setSpeechError] = useState("");
@@ -170,16 +172,15 @@ function JournalPage() {
             variant="outline"
             className="w-full justify-start gap-2 bg-card"
             onClick={() => {
-              recognitionRef.current?.stop();
-              setIsListening(false);
-              setEntry("");
-              setSpeechError("");
-              setSessionStarted(false);
+              if (!snapshot) {
+                void start().catch(() => undefined);
+              }
               closeHistory();
             }}
+            disabled={isStarting}
           >
-            <Plus className="size-4" />
-            New journal entry
+            <BookOpen className="size-4" />
+            Today&apos;s journal
           </Button>
         </div>
 
@@ -231,7 +232,7 @@ function JournalPage() {
             <div>
               <p className="text-sm font-semibold">Journal</p>
               <p className="hidden text-xs text-muted-foreground sm:block">
-                {sessionStarted
+                {snapshot
                   ? "Speak freely. Take your time."
                   : "A few minutes to reflect on your day."}
               </p>
@@ -244,14 +245,15 @@ function JournalPage() {
         </header>
 
         <main className="flex min-h-0 flex-1 items-center justify-center overflow-hidden px-4 py-4 sm:px-8 sm:py-6">
-          {sessionStarted ? (
+          {snapshot?.stage === "answering" && snapshot.currentQuestion ? (
             <section className="flex max-h-full w-full max-w-3xl flex-col">
               <div className="mb-4 shrink-0 text-center sm:mb-5">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-                  Question 1 of about 5
+                  Question {snapshot.currentQuestion.number} of about{" "}
+                  {snapshot.progress.totalQuestions}
                 </p>
                 <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                  What&apos;s been taking up space in your mind today?
+                  {snapshot.currentQuestion.questionText}
                 </h1>
                 <p className="mx-auto mt-2 max-w-xl text-sm leading-5 text-muted-foreground">
                   There&apos;s no right way to answer. Press the microphone and
@@ -336,33 +338,39 @@ function JournalPage() {
                 </div>
               </div>
             </section>
-          ) : (
+          ) : snapshot?.stage === "review" ? (
             <section className="w-full max-w-xl text-center">
-              <div className="mx-auto mb-6 flex size-12 items-center justify-center rounded-lg border bg-card text-primary">
-                <BookOpen className="size-5" />
-              </div>
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-                Let&apos;s begin
-              </p>
-              <h1 className="text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">
-                How was your day? Let&apos;s take a moment to reflect.
+              <BookOpen className="mx-auto mb-5 size-8 text-primary" />
+              <h1 className="text-2xl font-semibold">
+                Your journal is ready to review
               </h1>
-              <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-muted-foreground">
-                I&apos;ll guide you through around five thoughtful questions.
-                Move at your own pace—there&apos;s no need to have the perfect
-                answer.
-              </p>
-              <Button
-                size="lg"
-                className="mt-8 min-w-48"
-                onClick={() => setSessionStarted(true)}
-              >
-                Start journaling
-              </Button>
-              <p className="mt-3 text-xs text-muted-foreground">
-                About 5 questions · just a few minutes
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                The editable review screen will be connected in Step 6.
               </p>
             </section>
+          ) : snapshot?.stage === "completed" ? (
+            <section className="w-full max-w-xl text-center">
+              <BookOpen className="mx-auto mb-5 size-8 text-primary" />
+              <h1 className="text-2xl font-semibold">
+                Today&apos;s journal is saved
+              </h1>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                Your completed entry was restored from the server.
+              </p>
+            </section>
+          ) : snapshot?.stage === "answering" ? (
+            <section className="w-full max-w-xl text-center" aria-live="polite">
+              <p className="text-sm text-muted-foreground">
+                Preparing your next question…
+              </p>
+            </section>
+          ) : (
+            <JournalWelcome
+              isStarting={isStarting}
+              errorMessage={errorMessage}
+              onStart={() => void start().catch(() => undefined)}
+              onRetry={() => void retryStart().catch(() => undefined)}
+            />
           )}
         </main>
       </div>
