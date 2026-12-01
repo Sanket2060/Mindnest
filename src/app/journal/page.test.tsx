@@ -73,13 +73,16 @@ describe("JournalPage start and resume states", () => {
     ).toBeEnabled();
   });
 
-  it("disables Start while the journal is being prepared", () => {
+  it("shows the branded loading state while the journal is prepared", () => {
     mockSession({ isStarting: true });
     render(<JournalPage />);
 
     expect(
-      screen.getByRole("button", { name: "Preparing your journal…" }),
-    ).toBeDisabled();
+      screen.getByRole("status", { name: "Preparing your journal" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Opening your journal" }),
+    ).toBeInTheDocument();
   });
 
   it("allows a failed start to be retried", async () => {
@@ -87,6 +90,9 @@ describe("JournalPage start and resume states", () => {
     mockSession({ errorMessage: "We couldn't prepare your journal." });
     render(<JournalPage />);
 
+    expect(
+      screen.getByRole("heading", { name: "We hit a small pause" }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(retryStart).toHaveBeenCalledOnce();

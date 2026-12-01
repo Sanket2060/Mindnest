@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { JournalLoading } from "@/features/journal/components/journal-loading";
 import { JournalWelcome } from "@/features/journal/components/journal-welcome";
 import { useJournalSession } from "@/features/journal/hooks/use-journal-session";
 
@@ -245,7 +246,9 @@ function JournalPage() {
         </header>
 
         <main className="flex min-h-0 flex-1 items-center justify-center overflow-hidden px-4 py-4 sm:px-8 sm:py-6">
-          {snapshot?.stage === "answering" && snapshot.currentQuestion ? (
+          {isStarting && !snapshot ? (
+            <JournalLoading />
+          ) : snapshot?.stage === "answering" && snapshot.currentQuestion ? (
             <section className="flex max-h-full w-full max-w-3xl flex-col">
               <div className="mb-4 shrink-0 text-center sm:mb-5">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
