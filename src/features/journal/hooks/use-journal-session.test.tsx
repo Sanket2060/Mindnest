@@ -8,7 +8,10 @@ import {
   JOURNAL_SESSION_DATE_KEY,
   useJournalSession,
 } from "@/features/journal/hooks/use-journal-session";
-import type { JournalWorkflowStartResult } from "@/features/journal/types";
+import type {
+  JournalWorkflowSnapshot,
+  JournalWorkflowStartResult,
+} from "@/features/journal/types";
 import { JournalApiError, JournalService } from "@/services/journal";
 
 vi.mock("@/services/journal", async (importOriginal) => {
@@ -18,6 +21,7 @@ vi.mock("@/services/journal", async (importOriginal) => {
     JournalService: {
       ...original.JournalService,
       startOrResume: vi.fn(),
+      submitAnswer: vi.fn(),
     },
   };
 });
@@ -41,6 +45,24 @@ const snapshot: JournalWorkflowStartResult = {
   progress: { answeredCount: 0, totalQuestions: 5 },
 };
 
+const nextSnapshot: JournalWorkflowSnapshot = {
+  stage: "answering",
+  journal: snapshot.journal,
+  currentQuestion: {
+    number: 2 as const,
+    questionText: "What gave you energy today?",
+    answerText: null,
+  },
+  questions: [
+    {
+      number: 1 as const,
+      questionText: "How are you feeling today?",
+      answerText: "I feel calm.",
+    },
+  ],
+  progress: { answeredCount: 1, totalQuestions: 5 as const },
+};
+
 function createWrapper() {
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
@@ -60,6 +82,8 @@ describe("useJournalSession", () => {
     window.localStorage.clear();
     vi.mocked(JournalService.startOrResume).mockReset();
     vi.mocked(JournalService.startOrResume).mockResolvedValue(snapshot);
+    vi.mocked(JournalService.submitAnswer).mockReset();
+    vi.mocked(JournalService.submitAnswer).mockResolvedValue(nextSnapshot);
   });
 
   afterEach(() => {
@@ -159,5 +183,60 @@ describe("useJournalSession", () => {
       resolveRequest(snapshot);
       await firstRequest;
     });
+  });
+
+  it("submits the current answer and advances from the server snapshot", async () => {
+    const { result } = renderHook(() => useJournalSession(), {
+      wrapper: createWrapper(),
+    });
+    await act(() => result.current.start());
+
+    await act(() => result.current.submitAnswer("I feel calm."));
+
+    expect(JournalService.submitAnswer).toHaveBeenCalledWith(
+      snapshot.journal.id,
+      { questionNumber: 1, answerText: "I feel calm." },
+    );
+    expect(result.current.snapshot).toEqual(nextSnapshot);
+  });
+
+  it("preserves the exact failed answer for retry", async () => {
+    vi.mocked(JournalService.submitAnswer)
+      .mockRejectedValueOnce(
+        new JournalApiError("Generation failed", {
+          code: "INTERNAL_ERROR",
+          status: 500,
+        }),
+      )
+      .mockResolvedValueOnce(nextSnapshot);
+    const { result } = renderHook(() => useJournalSession(), {
+      wrapper: createWrapper(),
+    });
+    await act(() => result.current.start());
+
+    await act(async () => {
+      await expect(
+        result.current.submitAnswer("My exact reflection."),
+      ).rejects.toBeInstanceOf(JournalApiError);
+    });
+    await waitFor(() =>
+      expect(result.current.answerErrorMessage).toContain(
+        "Your words are still here",
+      ),
+    );
+
+    await act(() => result.current.retryAnswer());
+
+    expect(JournalService.submitAnswer).toHaveBeenCalledTimes(2);
+    expect(JournalService.submitAnswer).toHaveBeenNthCalledWith(
+      1,
+      snapshot.journal.id,
+      { questionNumber: 1, answerText: "My exact reflection." },
+    );
+    expect(JournalService.submitAnswer).toHaveBeenNthCalledWith(
+      2,
+      snapshot.journal.id,
+      { questionNumber: 1, answerText: "My exact reflection." },
+    );
   });
 });

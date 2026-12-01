@@ -43,6 +43,8 @@ const startSnapshot: JournalWorkflowStartResult = {
 
 const start = vi.fn(() => Promise.resolve(startSnapshot));
 const retryStart = vi.fn(() => Promise.resolve(startSnapshot));
+const submitAnswer = vi.fn(() => Promise.resolve(answeringSnapshot));
+const retryAnswer = vi.fn(() => Promise.resolve(answeringSnapshot));
 
 function mockSession(
   overrides: Partial<ReturnType<typeof useJournalSession>> = {},
@@ -54,6 +56,11 @@ function mockSession(
     isStarting: false,
     error: null,
     errorMessage: null,
+    submitAnswer,
+    retryAnswer,
+    isSubmittingAnswer: false,
+    answerError: null,
+    answerErrorMessage: null,
     ...overrides,
   });
 }
@@ -62,6 +69,8 @@ describe("JournalPage start and resume states", () => {
   beforeEach(() => {
     start.mockClear();
     retryStart.mockClear();
+    submitAnswer.mockClear();
+    retryAnswer.mockClear();
     mockSession();
   });
 
@@ -106,6 +115,51 @@ describe("JournalPage start and resume states", () => {
       screen.getByRole("heading", { name: "What gave you energy today?" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Question 2 of about 5")).toBeInTheDocument();
+  });
+
+  it("submits the typed reflection", async () => {
+    const user = userEvent.setup();
+    mockSession({ snapshot: answeringSnapshot });
+    render(<JournalPage />);
+
+    await user.type(
+      screen.getByLabelText("Your reflection"),
+      "A walk outside gave me energy.",
+    );
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(submitAnswer).toHaveBeenCalledWith("A walk outside gave me energy.");
+  });
+
+  it("keeps the transcript visible while an answer is processing", async () => {
+    const user = userEvent.setup();
+    mockSession({ snapshot: answeringSnapshot });
+    const view = render(<JournalPage />);
+
+    const reflection = screen.getByLabelText("Your reflection");
+    await user.type(reflection, "A walk outside gave me energy.");
+    mockSession({ snapshot: answeringSnapshot, isSubmittingAnswer: true });
+    view.rerender(<JournalPage />);
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Holding onto your reflection",
+    );
+    expect(reflection).toHaveValue("A walk outside gave me energy.");
+    expect(reflection).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+  });
+
+  it("retries the exact failed answer through the session controller", async () => {
+    const user = userEvent.setup();
+    mockSession({
+      snapshot: answeringSnapshot,
+      answerErrorMessage: "Your words are still here—please try again.",
+    });
+    render(<JournalPage />);
+
+    await user.click(screen.getByRole("button", { name: "Retry same answer" }));
+
+    expect(retryAnswer).toHaveBeenCalledOnce();
   });
 
   it("recognizes a resumed review snapshot", () => {

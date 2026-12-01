@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowRight,
   BookOpen,
   CalendarDays,
   Menu,
@@ -13,7 +14,9 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { JournalAnswerError } from "@/features/journal/components/journal-answer-error";
 import { JournalLoading } from "@/features/journal/components/journal-loading";
+import { JournalProcessing } from "@/features/journal/components/journal-processing";
 import { JournalWelcome } from "@/features/journal/components/journal-welcome";
 import { useJournalSession } from "@/features/journal/hooks/use-journal-session";
 
@@ -47,12 +50,22 @@ declare global {
 
 function JournalPage() {
   const router = useRouter();
-  const { snapshot, start, retryStart, isStarting, errorMessage } =
-    useJournalSession();
+  const {
+    snapshot,
+    start,
+    retryStart,
+    isStarting,
+    errorMessage,
+    submitAnswer,
+    retryAnswer,
+    isSubmittingAnswer,
+    answerErrorMessage,
+  } = useJournalSession();
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [desktopHistoryOpen, setDesktopHistoryOpen] = useState(true);
   const [isListening, setIsListening] = useState(false);
   const [entry, setEntry] = useState("");
+  const [entryError, setEntryError] = useState<string | null>(null);
   const [speechError, setSpeechError] = useState("");
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null); //useRef-stores content through the renders and doesn't rerender when it changes
 
@@ -124,6 +137,32 @@ function JournalPage() {
   const openHistory = () => {
     setMobileHistoryOpen(true);
     setDesktopHistoryOpen(true);
+  };
+
+  const stopListening = () => {
+    recognitionRef.current?.stop();
+    setIsListening(false);
+  };
+
+  const handleSubmitAnswer = () => {
+    const answerText = entry.trim();
+    if (!answerText) {
+      setEntryError("Write or speak a reflection before continuing.");
+      return;
+    }
+
+    setEntryError(null);
+    stopListening();
+    void submitAnswer(answerText)
+      .then(() => setEntry(""))
+      .catch(() => undefined);
+  };
+
+  const handleRetryAnswer = () => {
+    stopListening();
+    void retryAnswer()
+      .then(() => setEntry(""))
+      .catch(() => undefined);
   };
 
   return (
@@ -264,11 +303,12 @@ function JournalPage() {
                 </p>
               </div>
 
-              <div className="min-h-0 rounded-xl border bg-card p-4 sm:p-5">
+              <div className="min-h-0 overflow-y-auto rounded-xl border bg-card p-4 sm:p-5">
                 <div className="flex flex-col items-center">
                   <button
                     type="button"
                     onClick={toggleListening}
+                    disabled={isSubmittingAnswer}
                     aria-pressed={isListening}
                     aria-label={
                       isListening ? "Stop recording" : "Start recording"
@@ -276,7 +316,7 @@ function JournalPage() {
                     className={`relative flex size-16 items-center justify-center rounded-full border transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card sm:size-20 ${
                       isListening
                         ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-background text-primary hover:border-primary hover:bg-primary/5"
+                        : "border-border bg-background text-primary hover:border-primary hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-50"
                     }`}
                   >
                     {isListening && (
@@ -309,10 +349,28 @@ function JournalPage() {
                 <textarea
                   id="journal-entry"
                   value={entry}
-                  onChange={(event) => setEntry(event.target.value)}
+                  onChange={(event) => {
+                    setEntry(event.target.value);
+                    setEntryError(null);
+                  }}
+                  disabled={isSubmittingAnswer}
+                  aria-invalid={entryError ? true : undefined}
+                  aria-describedby={
+                    entryError ? "journal-entry-error" : undefined
+                  }
                   placeholder="Start speaking, or write what comes to mind…"
-                  className="h-24 w-full resize-none rounded-md border bg-background px-4 py-3 text-sm leading-6 outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-ring/20 sm:h-28"
+                  className="h-24 w-full resize-none rounded-md border bg-background px-4 py-3 text-sm leading-6 outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-70 sm:h-28"
                 />
+
+                {entryError && (
+                  <p
+                    id="journal-entry-error"
+                    className="mt-2 text-xs text-destructive"
+                    role="alert"
+                  >
+                    {entryError}
+                  </p>
+                )}
 
                 {speechError && (
                   <p
@@ -333,11 +391,34 @@ function JournalPage() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      disabled={isSubmittingAnswer}
                       onClick={() => setEntry("")}
                     >
                       Clear
                     </Button>
                   )}
+                </div>
+
+                {isSubmittingAnswer ? (
+                  <JournalProcessing />
+                ) : answerErrorMessage ? (
+                  <JournalAnswerError
+                    message={answerErrorMessage}
+                    onRetry={handleRetryAnswer}
+                  />
+                ) : null}
+
+                <div className="mt-4 flex justify-end border-t pt-4">
+                  <Button
+                    type="button"
+                    size="lg"
+                    className="min-w-36 gap-2"
+                    disabled={!entry.trim() || isSubmittingAnswer}
+                    onClick={handleSubmitAnswer}
+                  >
+                    {isSubmittingAnswer ? "Saving…" : "Continue"}
+                    <ArrowRight className="size-4" />
+                  </Button>
                 </div>
               </div>
             </section>

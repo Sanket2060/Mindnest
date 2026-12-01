@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { startOrResumeJournalMutation } from "@/features/journal/mutations";
+import {
+  startOrResumeJournalMutation,
+  submitJournalAnswerMutation,
+} from "@/features/journal/mutations";
 import type {
   JournalWorkflowSnapshot,
   JournalWorkflowStartResult,
 } from "@/features/journal/types";
+import type { SubmitJournalAnswerInput } from "@/features/journal/validation";
 import { JournalApiError, toJournalApiError } from "@/services/journal";
 
 export const JOURNAL_SESSION_DATE_KEY = "serenity:journal-session-date";
@@ -28,16 +32,41 @@ export function getJournalStartErrorMessage(error: JournalApiError) {
   }
 }
 
+export function getJournalAnswerErrorMessage(error: JournalApiError) {
+  switch (error.code) {
+    case "INVALID_REQUEST":
+      return "That reflection couldn't be saved. Please check it and try again.";
+    case "JOURNAL_NOT_FOUND":
+      return "We couldn't find today's journal. Refresh the page and try again.";
+    case "JOURNAL_CONFLICT":
+      return "Your journal changed while we were saving. Try once more to sync it.";
+    default:
+      return "We couldn't save this reflection. Your words are still here—please try again.";
+  }
+}
+
 export function useJournalSession() {
   const [snapshot, setSnapshot] = useState<JournalWorkflowSnapshot | null>(
     null,
   );
   const checkedMarkerRef = useRef(false);
+  //to send the start or resume request just once without repeatition
   const activeRequestRef = useRef<Promise<JournalWorkflowStartResult> | null>(
     null,
   );
+  //to send the answer just once without repeatition
+  const activeAnswerRequestRef =
+    useRef<Promise<JournalWorkflowSnapshot> | null>(null);
+
+  //store the answer that is to be saved in case the user has to retry the last answer submission
+  const lastAnswerRequestRef = useRef<{
+    journalId: string;
+    input: SubmitJournalAnswerInput;
+  } | null>(null);
   const startMutation = useMutation(startOrResumeJournalMutation());
   const { mutateAsync, reset } = startMutation;
+  const answerMutation = useMutation(submitJournalAnswerMutation());
+  const { mutateAsync: mutateAnswerAsync, reset: resetAnswer } = answerMutation;
 
   const start = useCallback(() => {
     if (activeRequestRef.current) {
@@ -62,6 +91,66 @@ export function useJournalSession() {
     return request;
   }, [mutateAsync, reset]);
 
+  //find the actual answer request function to execute, if there is one already in progress, return that promise instead of creating a new one
+  const executeAnswerRequest = useCallback(
+    (requestInput: { journalId: string; input: SubmitJournalAnswerInput }) => {
+      if (activeAnswerRequestRef.current) {
+        return activeAnswerRequestRef.current;
+      }
+
+      resetAnswer();
+      const request = mutateAnswerAsync(requestInput)
+        .then((result) => {
+          setSnapshot(result);
+          return result;
+        })
+        .finally(() => {
+          activeAnswerRequestRef.current = null;
+        });
+
+      activeAnswerRequestRef.current = request;
+      return request;
+    },
+    [mutateAnswerAsync, resetAnswer],
+  );
+
+  const submitAnswer = useCallback(
+    (answerText: string) => {
+      if (!snapshot?.currentQuestion || snapshot.stage !== "answering") {
+        return Promise.reject(
+          new JournalApiError("There is no active journal question.", {
+            code: "JOURNAL_CONFLICT",
+            status: 409,
+          }),
+        );
+      }
+
+      const requestInput = {
+        journalId: snapshot.journal.id,
+        input: {
+          questionNumber: snapshot.currentQuestion.number,
+          answerText,
+        },
+      };
+      lastAnswerRequestRef.current = requestInput;
+      return executeAnswerRequest(requestInput);
+    },
+    [executeAnswerRequest, snapshot],
+  );
+
+  const retryAnswer = useCallback(() => {
+    if (!lastAnswerRequestRef.current) {
+      return Promise.reject(
+        new JournalApiError("There is no journal answer to retry.", {
+          code: "JOURNAL_CONFLICT",
+          status: 409,
+        }),
+      );
+    }
+
+    return executeAnswerRequest(lastAnswerRequestRef.current);
+  }, [executeAnswerRequest]);
+
   useEffect(() => {
     if (checkedMarkerRef.current) {
       return;
@@ -85,6 +174,13 @@ export function useJournalSession() {
     () => (error ? getJournalStartErrorMessage(error) : null),
     [error],
   );
+  const answerError = answerMutation.error
+    ? toJournalApiError(answerMutation.error)
+    : null;
+  const answerErrorMessage = useMemo(
+    () => (answerError ? getJournalAnswerErrorMessage(answerError) : null),
+    [answerError],
+  );
 
   return {
     snapshot,
@@ -93,5 +189,10 @@ export function useJournalSession() {
     isStarting: startMutation.isPending,
     error,
     errorMessage,
+    submitAnswer,
+    retryAnswer,
+    isSubmittingAnswer: answerMutation.isPending,
+    answerError,
+    answerErrorMessage,
   };
 }
