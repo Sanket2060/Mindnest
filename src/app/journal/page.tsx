@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { JournalAnswerError } from "@/features/journal/components/journal-answer-error";
 import { JournalLoading } from "@/features/journal/components/journal-loading";
 import { JournalProcessing } from "@/features/journal/components/journal-processing";
+import { JournalReview } from "@/features/journal/components/journal-review";
 import { JournalWelcome } from "@/features/journal/components/journal-welcome";
 import { QuestionSpeechControl } from "@/features/journal/components/question-speech-control";
 import { useQuestionSpeech } from "@/features/journal/hooks/use-question-speech";
@@ -489,15 +490,10 @@ function JournalPage() {
               </form>
             </section>
           ) : snapshot?.stage === "review" ? (
-            <section className="w-full max-w-xl text-center">
-              <BookOpen className="mx-auto mb-5 size-8 text-primary" />
-              <h1 className="text-2xl font-semibold">
-                Your journal is ready to review
-              </h1>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                The editable review screen will be connected in Step 6.
-              </p>
-            </section>
+            <JournalReview
+              key={`${snapshot.journal.id}:${snapshot.journal.summary}:${snapshot.journal.moodRating}`}
+              snapshot={snapshot}
+            />
           ) : snapshot?.stage === "completed" ? (
             <section className="w-full max-w-xl text-center">
               <BookOpen className="mx-auto mb-5 size-8 text-primary" />

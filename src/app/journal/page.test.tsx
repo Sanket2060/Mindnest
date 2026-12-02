@@ -302,7 +302,7 @@ describe("JournalPage start and resume states", () => {
     render(<JournalPage />);
 
     expect(
-      screen.getByRole("heading", { name: "Your journal is ready to review" }),
+      screen.getByRole("heading", { name: "Take a final look at your day" }),
     ).toBeInTheDocument();
   });
 
