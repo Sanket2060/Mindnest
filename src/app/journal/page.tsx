@@ -18,6 +18,8 @@ import { JournalAnswerError } from "@/features/journal/components/journal-answer
 import { JournalLoading } from "@/features/journal/components/journal-loading";
 import { JournalProcessing } from "@/features/journal/components/journal-processing";
 import { JournalWelcome } from "@/features/journal/components/journal-welcome";
+import { QuestionSpeechControl } from "@/features/journal/components/question-speech-control";
+import { useQuestionSpeech } from "@/features/journal/hooks/use-question-speech";
 import { useJournalSession } from "@/features/journal/hooks/use-journal-session";
 import { useSpeechRecognition } from "@/features/journal/hooks/use-speech-recognition";
 
@@ -41,6 +43,17 @@ function JournalPage() {
   const questionKey = snapshot?.currentQuestion
     ? `${snapshot.journal.id}:${snapshot.currentQuestion.number}`
     : "no-active-question";
+  const questionText = snapshot?.currentQuestion?.questionText ?? "";
+  const {
+    isSupported: isQuestionSpeechSupported,
+    isSpeaking: isQuestionSpeaking,
+    replay: replayQuestion,
+    stop: stopQuestionSpeech,
+  } = useQuestionSpeech({
+    questionText,
+    questionKey,
+    enabled: snapshot?.stage === "answering" && !isSubmittingAnswer,
+  });
   const {
     isSupported: isSpeechSupported,
     isListening,
@@ -85,6 +98,7 @@ function JournalPage() {
 
     setEntryError(null);
     stopListening();
+    stopQuestionSpeech();
     void submitAnswer(answerText)
       .then(() => setEntry(""))
       .catch(() => undefined);
@@ -92,9 +106,22 @@ function JournalPage() {
 
   const handleRetryAnswer = () => {
     stopListening();
+    stopQuestionSpeech();
     void retryAnswer()
       .then(() => setEntry(""))
       .catch(() => undefined);
+  };
+
+  const handleToggleListening = () => {
+    if (!isListening) {
+      stopQuestionSpeech();
+    }
+    toggleListening();
+  };
+
+  const handleReplayQuestion = () => {
+    stopListening();
+    replayQuestion();
   };
 
   const handleEntryKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -248,20 +275,26 @@ function JournalPage() {
                   There&apos;s no right way to answer. Press the microphone and
                   speak as naturally as you would to someone you trust.
                 </p>
+                <QuestionSpeechControl
+                  isSupported={isQuestionSpeechSupported}
+                  isSpeaking={isQuestionSpeaking}
+                  onReplay={handleReplayQuestion}
+                  onStop={stopQuestionSpeech}
+                />
               </div>
 
               <div className="min-h-0 overflow-y-auto rounded-xl border bg-card p-4 sm:p-5">
                 <div className="flex flex-col items-center">
                   <button
                     type="button"
-                    onClick={toggleListening}
+                    onClick={handleToggleListening}
                     onKeyDown={(event) => {
                       if (
                         (event.key === "Enter" || event.key === " ") &&
                         !event.repeat
                       ) {
                         event.preventDefault();
-                        toggleListening();
+                        handleToggleListening();
                         return;
                       }
 
