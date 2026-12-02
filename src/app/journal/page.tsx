@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useMemo, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -19,34 +19,7 @@ import { JournalLoading } from "@/features/journal/components/journal-loading";
 import { JournalProcessing } from "@/features/journal/components/journal-processing";
 import { JournalWelcome } from "@/features/journal/components/journal-welcome";
 import { useJournalSession } from "@/features/journal/hooks/use-journal-session";
-
-type SpeechRecognitionEventLike = {
-  results: ArrayLike<{
-    //arraylike-a special data-structure.it provides length property like an array.each array value will have ifFinal and an object with 0 property.
-    isFinal: boolean;
-    0: { transcript: string };
-  }>;
-};
-
-type SpeechRecognitionLike = {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  start: () => void;
-  stop: () => void;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onend: (() => void) | null;
-  onerror: (() => void) | null;
-};
-
-type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
-
-declare global {
-  interface Window {
-    SpeechRecognition?: SpeechRecognitionConstructor;
-    webkitSpeechRecognition?: SpeechRecognitionConstructor;
-  }
-}
+import { useSpeechRecognition } from "@/features/journal/hooks/use-speech-recognition";
 
 function JournalPage() {
   const router = useRouter();
@@ -63,11 +36,25 @@ function JournalPage() {
   } = useJournalSession();
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [desktopHistoryOpen, setDesktopHistoryOpen] = useState(true);
-  const [isListening, setIsListening] = useState(false);
   const [entry, setEntry] = useState("");
   const [entryError, setEntryError] = useState<string | null>(null);
-  const [speechError, setSpeechError] = useState("");
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null); //useRef-stores content through the renders and doesn't rerender when it changes
+  const questionKey = snapshot?.currentQuestion
+    ? `${snapshot.journal.id}:${snapshot.currentQuestion.number}`
+    : "no-active-question";
+  const {
+    isSupported: isSpeechSupported,
+    isListening,
+    interimTranscript,
+    speechError,
+    stop: stopListening,
+    toggle: toggleListening,
+    updateTranscript,
+  } = useSpeechRecognition({
+    transcript: entry,
+    onTranscriptChangeAction: setEntry,
+    resetKey: questionKey,
+    disabled: isSubmittingAnswer,
+  });
 
   const today = useMemo(
     () =>
@@ -79,56 +66,6 @@ function JournalPage() {
     [],
   );
 
-  useEffect(() => {
-    return () => recognitionRef.current?.stop();
-  }, []);
-
-  const toggleListening = () => {
-    if (isListening) {
-      //toggle to stop if listening
-      recognitionRef.current?.stop();
-      setIsListening(false);
-      return;
-    }
-
-    const Recognition =
-      window.SpeechRecognition ?? window.webkitSpeechRecognition;
-
-    if (!Recognition) {
-      setSpeechError(
-        "Voice input is not available in this browser. You can type your reflection below.",
-      );
-      return;
-    }
-
-    setSpeechError("");
-    const recognition = new Recognition(); //creating the speech/sound
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.lang = "en-US";
-
-    recognition.onresult = (event) => {
-      //For the result combine all the text coming from the recognition.it provides audio into text form
-      let transcript = "";
-      for (let index = 0; index < event.results.length; index += 1) {
-        //
-        transcript += event.results[index][0].transcript;
-      }
-      setEntry(transcript.trimStart());
-    };
-    recognition.onend = () => setIsListening(false);
-    recognition.onerror = () => {
-      setIsListening(false);
-      setSpeechError(
-        "We couldn’t access the microphone. Check your browser permission and try again.",
-      );
-    };
-
-    recognitionRef.current = recognition; //storing to current reference
-    recognition.start(); //start to listen/record
-    setIsListening(true);
-  };
-
   const closeHistory = () => {
     setMobileHistoryOpen(false);
     setDesktopHistoryOpen(false);
@@ -137,11 +74,6 @@ function JournalPage() {
   const openHistory = () => {
     setMobileHistoryOpen(true);
     setDesktopHistoryOpen(true);
-  };
-
-  const stopListening = () => {
-    recognitionRef.current?.stop();
-    setIsListening(false);
   };
 
   const handleSubmitAnswer = () => {
@@ -163,6 +95,21 @@ function JournalPage() {
     void retryAnswer()
       .then(() => setEntry(""))
       .catch(() => undefined);
+  };
+
+  const handleEntryKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Escape" && isListening) {
+      event.preventDefault();
+      stopListening();
+      return;
+    }
+
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      if (!isSubmittingAnswer && entry.trim()) {
+        handleSubmitAnswer();
+      }
+    }
   };
 
   return (
@@ -308,8 +255,26 @@ function JournalPage() {
                   <button
                     type="button"
                     onClick={toggleListening}
+                    onKeyDown={(event) => {
+                      if (
+                        (event.key === "Enter" || event.key === " ") &&
+                        !event.repeat
+                      ) {
+                        event.preventDefault();
+                        toggleListening();
+                        return;
+                      }
+
+                      if (event.key === "Escape" && isListening) {
+                        event.preventDefault();
+                        stopListening();
+                      }
+                    }}
                     disabled={isSubmittingAnswer}
                     aria-pressed={isListening}
+                    aria-controls="journal-entry"
+                    aria-describedby="microphone-help"
+                    aria-keyshortcuts="Enter Space Escape"
                     aria-label={
                       isListening ? "Stop recording" : "Start recording"
                     }
@@ -331,10 +296,17 @@ function JournalPage() {
                   <p className="mt-3 text-sm font-medium">
                     {isListening
                       ? "Listening… tap to stop"
-                      : "Tap to start speaking"}
+                      : isSpeechSupported
+                        ? "Tap to start speaking"
+                        : "Voice input unavailable"}
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Your words will appear below as you speak.
+                  <p
+                    id="microphone-help"
+                    className="mt-1 text-xs text-muted-foreground"
+                  >
+                    {isListening && interimTranscript
+                      ? `Hearing: ${interimTranscript}`
+                      : "Focus this microphone button, then use Enter or Space to toggle. Press Escape to stop."}
                   </p>
                 </div>
 
@@ -350,9 +322,10 @@ function JournalPage() {
                   id="journal-entry"
                   value={entry}
                   onChange={(event) => {
-                    setEntry(event.target.value);
+                    updateTranscript(event.target.value);
                     setEntryError(null);
                   }}
+                  onKeyDown={handleEntryKeyDown}
                   disabled={isSubmittingAnswer}
                   aria-invalid={entryError ? true : undefined}
                   aria-describedby={
@@ -415,11 +388,15 @@ function JournalPage() {
                     className="min-w-36 gap-2"
                     disabled={!entry.trim() || isSubmittingAnswer}
                     onClick={handleSubmitAnswer}
+                    aria-keyshortcuts="Control+Enter Meta+Enter"
                   >
                     {isSubmittingAnswer ? "Saving…" : "Continue"}
                     <ArrowRight className="size-4" />
                   </Button>
                 </div>
+                <p className="mt-2 text-right text-[11px] text-muted-foreground">
+                  Keyboard: Ctrl or ⌘ + Enter to continue
+                </p>
               </div>
             </section>
           ) : snapshot?.stage === "review" ? (

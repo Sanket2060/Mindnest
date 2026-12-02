@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import JournalPage from "@/app/journal/page";
@@ -67,6 +67,8 @@ function mockSession(
 
 describe("JournalPage start and resume states", () => {
   beforeEach(() => {
+    delete window.SpeechRecognition;
+    delete window.webkitSpeechRecognition;
     start.mockClear();
     retryStart.mockClear();
     submitAnswer.mockClear();
@@ -129,6 +131,105 @@ describe("JournalPage start and resume states", () => {
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(submitAnswer).toHaveBeenCalledWith("A walk outside gave me energy.");
+  });
+
+  it("continues from the textarea with Ctrl+Enter", async () => {
+    const user = userEvent.setup();
+    mockSession({ snapshot: answeringSnapshot });
+    render(<JournalPage />);
+
+    await user.type(
+      screen.getByLabelText("Your reflection"),
+      "A keyboard reflection.{Control>}{Enter}{/Control}",
+    );
+
+    expect(submitAnswer).toHaveBeenCalledWith("A keyboard reflection.");
+  });
+
+  it("starts and stops the microphone from the keyboard", async () => {
+    const user = userEvent.setup();
+    const stop = vi.fn();
+    class KeyboardSpeechRecognition {
+      continuous = false;
+      interimResults = false;
+      lang = "";
+      start = vi.fn();
+      stop = stop;
+      onresult = null;
+      onend = null;
+      onerror = null;
+    }
+    window.SpeechRecognition =
+      KeyboardSpeechRecognition as unknown as NonNullable<
+        typeof window.SpeechRecognition
+      >;
+    mockSession({ snapshot: answeringSnapshot });
+    render(<JournalPage />);
+
+    const microphone = screen.getByRole("button", { name: "Start recording" });
+    microphone.focus();
+    await user.keyboard("{Enter}");
+    expect(
+      screen.getByRole("button", { name: "Stop recording" }),
+    ).toHaveFocus();
+
+    await user.keyboard(" ");
+    expect(stop).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole("button", { name: "Start recording" }),
+    ).toBeInTheDocument();
+
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Escape}");
+    expect(stop).toHaveBeenCalledTimes(2);
+  });
+
+  it("writes live speech into the reflection textarea", async () => {
+    const user = userEvent.setup();
+    type RecognitionResult = {
+      isFinal: boolean;
+      0: { transcript: string };
+    };
+    class LiveSpeechRecognition {
+      static instances: LiveSpeechRecognition[] = [];
+
+      continuous = false;
+      interimResults = false;
+      lang = "";
+      start = vi.fn();
+      stop = vi.fn();
+      onresult:
+        ((event: { results: ArrayLike<RecognitionResult> }) => void) | null =
+        null;
+      onend: (() => void) | null = null;
+      onerror: ((event: { error?: string }) => void) | null = null;
+
+      constructor() {
+        LiveSpeechRecognition.instances.push(this);
+      }
+    }
+    window.SpeechRecognition = LiveSpeechRecognition as unknown as NonNullable<
+      typeof window.SpeechRecognition
+    >;
+    mockSession({ snapshot: answeringSnapshot });
+    render(<JournalPage />);
+
+    await user.click(screen.getByRole("button", { name: "Start recording" }));
+    const recognitionInstance = LiveSpeechRecognition.instances[0];
+    act(() => {
+      recognitionInstance?.onresult?.({
+        results: [
+          {
+            isFinal: false,
+            0: { transcript: "Speaking into my reflection" },
+          },
+        ],
+      });
+    });
+
+    expect(screen.getByLabelText("Your reflection")).toHaveValue(
+      "Speaking into my reflection",
+    );
   });
 
   it("keeps the transcript visible while an answer is processing", async () => {
