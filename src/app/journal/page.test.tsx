@@ -45,6 +45,12 @@ const start = vi.fn(() => Promise.resolve(startSnapshot));
 const retryStart = vi.fn(() => Promise.resolve(startSnapshot));
 const submitAnswer = vi.fn(() => Promise.resolve(answeringSnapshot));
 const retryAnswer = vi.fn(() => Promise.resolve(answeringSnapshot));
+const completeJournal = vi.fn(() =>
+  Promise.resolve({ ...answeringSnapshot, stage: "completed" as const }),
+);
+const retryCompletion = vi.fn(() =>
+  Promise.resolve({ ...answeringSnapshot, stage: "completed" as const }),
+);
 
 function mockSession(
   overrides: Partial<ReturnType<typeof useJournalSession>> = {},
@@ -61,6 +67,11 @@ function mockSession(
     isSubmittingAnswer: false,
     answerError: null,
     answerErrorMessage: null,
+    completeJournal,
+    retryCompletion,
+    isCompleting: false,
+    completionError: null,
+    completionErrorMessage: null,
     ...overrides,
   });
 }
@@ -73,6 +84,8 @@ describe("JournalPage start and resume states", () => {
     retryStart.mockClear();
     submitAnswer.mockClear();
     retryAnswer.mockClear();
+    completeJournal.mockClear();
+    retryCompletion.mockClear();
     mockSession();
   });
 

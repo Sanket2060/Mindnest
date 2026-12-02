@@ -22,6 +22,7 @@ vi.mock("@/services/journal", async (importOriginal) => {
       ...original.JournalService,
       startOrResume: vi.fn(),
       submitAnswer: vi.fn(),
+      complete: vi.fn(),
     },
   };
 });
@@ -63,6 +64,30 @@ const nextSnapshot: JournalWorkflowSnapshot = {
   progress: { answeredCount: 1, totalQuestions: 5 as const },
 };
 
+const reviewSnapshot: JournalWorkflowStartResult = {
+  ...snapshot,
+  resumed: true,
+  stage: "review",
+  journal: {
+    ...snapshot.journal,
+    summary: "A generated summary.",
+    moodRating: 4,
+  },
+  currentQuestion: null,
+  progress: { answeredCount: 5, totalQuestions: 5 },
+};
+
+const completedSnapshot: JournalWorkflowSnapshot = {
+  ...reviewSnapshot,
+  stage: "completed",
+  journal: {
+    ...reviewSnapshot.journal,
+    status: "completed",
+    summary: "My edited summary.",
+    moodRating: 5,
+  },
+};
+
 function createWrapper() {
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
@@ -84,6 +109,8 @@ describe("useJournalSession", () => {
     vi.mocked(JournalService.startOrResume).mockResolvedValue(snapshot);
     vi.mocked(JournalService.submitAnswer).mockReset();
     vi.mocked(JournalService.submitAnswer).mockResolvedValue(nextSnapshot);
+    vi.mocked(JournalService.complete).mockReset();
+    vi.mocked(JournalService.complete).mockResolvedValue(completedSnapshot);
   });
 
   afterEach(() => {
@@ -237,6 +264,64 @@ describe("useJournalSession", () => {
       2,
       snapshot.journal.id,
       { questionNumber: 1, answerText: "My exact reflection." },
+    );
+  });
+
+  it("completes a review using the edited summary and mood", async () => {
+    vi.mocked(JournalService.startOrResume).mockResolvedValue(reviewSnapshot);
+    const { result } = renderHook(() => useJournalSession(), {
+      wrapper: createWrapper(),
+    });
+    await act(() => result.current.start());
+    const input = { summary: "My edited summary.", moodRating: 5 as const };
+
+    await act(() => result.current.completeJournal(input));
+
+    expect(JournalService.complete).toHaveBeenCalledWith(
+      reviewSnapshot.journal.id,
+      input,
+    );
+    expect(result.current.snapshot).toEqual(completedSnapshot);
+  });
+
+  it("retries completion with the exact failed review", async () => {
+    vi.mocked(JournalService.startOrResume).mockResolvedValue(reviewSnapshot);
+    vi.mocked(JournalService.complete)
+      .mockRejectedValueOnce(
+        new JournalApiError("Save failed", {
+          code: "INTERNAL_ERROR",
+          status: 500,
+        }),
+      )
+      .mockResolvedValueOnce(completedSnapshot);
+    const { result } = renderHook(() => useJournalSession(), {
+      wrapper: createWrapper(),
+    });
+    await act(() => result.current.start());
+    const input = { summary: "Exact retry summary.", moodRating: 3 as const };
+
+    await act(async () => {
+      await expect(
+        result.current.completeJournal(input),
+      ).rejects.toBeInstanceOf(JournalApiError);
+    });
+    await waitFor(() =>
+      expect(result.current.completionErrorMessage).toContain(
+        "edits are still here",
+      ),
+    );
+    await act(() => result.current.retryCompletion());
+
+    expect(JournalService.complete).toHaveBeenCalledTimes(2);
+    expect(JournalService.complete).toHaveBeenNthCalledWith(
+      1,
+      reviewSnapshot.journal.id,
+      input,
+    );
+    expect(JournalService.complete).toHaveBeenNthCalledWith(
+      2,
+      reviewSnapshot.journal.id,
+      input,
     );
   });
 });

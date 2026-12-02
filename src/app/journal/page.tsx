@@ -21,6 +21,7 @@ import {
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { JournalAnswerError } from "@/features/journal/components/journal-answer-error";
+import { JournalCompleted } from "@/features/journal/components/journal-completed";
 import { JournalLoading } from "@/features/journal/components/journal-loading";
 import { JournalProcessing } from "@/features/journal/components/journal-processing";
 import { JournalReview } from "@/features/journal/components/journal-review";
@@ -42,6 +43,10 @@ function JournalPage() {
     retryAnswer,
     isSubmittingAnswer,
     answerErrorMessage,
+    completeJournal,
+    retryCompletion,
+    isCompleting,
+    completionErrorMessage,
   } = useJournalSession();
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [desktopHistoryOpen, setDesktopHistoryOpen] = useState(true);
@@ -493,17 +498,15 @@ function JournalPage() {
             <JournalReview
               key={`${snapshot.journal.id}:${snapshot.journal.summary}:${snapshot.journal.moodRating}`}
               snapshot={snapshot}
+              onSaveAction={(input) =>
+                completeJournal(input).then(() => undefined)
+              }
+              isSaving={isCompleting}
+              completionErrorMessage={completionErrorMessage}
+              onRetryAction={() => retryCompletion().then(() => undefined)}
             />
           ) : snapshot?.stage === "completed" ? (
-            <section className="w-full max-w-xl text-center">
-              <BookOpen className="mx-auto mb-5 size-8 text-primary" />
-              <h1 className="text-2xl font-semibold">
-                Today&apos;s journal is saved
-              </h1>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                Your completed entry was restored from the server.
-              </p>
-            </section>
+            <JournalCompleted snapshot={snapshot} />
           ) : snapshot?.stage === "answering" ? (
             <section className="w-full max-w-xl text-center" aria-live="polite">
               <p className="text-sm text-muted-foreground">

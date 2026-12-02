@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { BookOpenCheck, Check, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { JournalCompletionError } from "@/features/journal/components/journal-completion-error";
 import {
   MoodSelector,
   JOURNAL_MOOD_OPTIONS,
@@ -14,12 +15,16 @@ import type { CompleteJournalInput } from "@/features/journal/validation";
 type JournalReviewProps = {
   snapshot: JournalWorkflowSnapshot;
   onSaveAction?: (input: CompleteJournalInput) => void | Promise<void>;
+  completionErrorMessage?: string | null;
+  onRetryAction?: () => void | Promise<void>;
   isSaving?: boolean;
 };
 
 export function JournalReview({
   snapshot,
   onSaveAction,
+  completionErrorMessage = null,
+  onRetryAction,
   isSaving = false,
 }: JournalReviewProps) {
   const [summary, setSummary] = useState(snapshot.journal.summary ?? "");
@@ -45,7 +50,9 @@ export function JournalReview({
 
     setSummaryError(null);
     setMoodError(null);
-    void onSaveAction({ summary: trimmedSummary, moodRating });
+    void Promise.resolve(
+      onSaveAction({ summary: trimmedSummary, moodRating }),
+    ).catch(() => undefined);
   };
 
   const selectedMood = JOURNAL_MOOD_OPTIONS.find(
@@ -166,19 +173,29 @@ export function JournalReview({
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 border-t bg-background/50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p className="text-xs leading-5 text-muted-foreground">
-            Final saving will be connected in the next step.
-          </p>
-          <Button
-            type="submit"
-            size="lg"
-            className="gap-2 sm:min-w-40"
-            disabled={!onSaveAction || isSaving}
-          >
-            <Check className="size-4" />
-            {isSaving ? "Saving…" : "Save journal"}
-          </Button>
+        <div className="space-y-3 border-t bg-background/50 px-4 py-4 sm:px-6">
+          {completionErrorMessage && onRetryAction && (
+            <JournalCompletionError
+              message={completionErrorMessage}
+              onRetryAction={() => {
+                void Promise.resolve(onRetryAction()).catch(() => undefined);
+              }}
+            />
+          )}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-5 text-muted-foreground">
+              Saving completes today&apos;s journal and makes it read-only.
+            </p>
+            <Button
+              type="submit"
+              size="lg"
+              className="gap-2 sm:min-w-40"
+              disabled={!onSaveAction || isSaving}
+            >
+              <Check className="size-4" />
+              {isSaving ? "Saving…" : "Save journal"}
+            </Button>
+          </div>
         </div>
       </form>
     </section>

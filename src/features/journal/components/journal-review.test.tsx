@@ -83,4 +83,39 @@ describe("JournalReview", () => {
 
     expect(screen.getByRole("button", { name: "Save journal" })).toBeDisabled();
   });
+
+  it("preserves edits and offers retry after completion fails", async () => {
+    const user = userEvent.setup();
+    const onRetryAction = vi.fn();
+    render(
+      <JournalReview
+        snapshot={reviewSnapshot}
+        onSaveAction={vi.fn()}
+        completionErrorMessage="We couldn't finish saving your journal."
+        onRetryAction={onRetryAction}
+      />,
+    );
+
+    const summary = screen.getByLabelText("Your day in a few words");
+    await user.clear(summary);
+    await user.type(summary, "My unsaved edited summary.");
+    await user.click(screen.getByRole("button", { name: "Retry same review" }));
+
+    expect(summary).toHaveValue("My unsaved edited summary.");
+    expect(onRetryAction).toHaveBeenCalledOnce();
+  });
+
+  it("locks editing while the completion request is pending", () => {
+    render(
+      <JournalReview
+        snapshot={reviewSnapshot}
+        onSaveAction={vi.fn()}
+        isSaving
+      />,
+    );
+
+    expect(screen.getByLabelText("Your day in a few words")).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Good" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+  });
 });

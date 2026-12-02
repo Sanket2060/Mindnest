@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
+  completeJournalMutation,
   startOrResumeJournalMutation,
   submitJournalAnswerMutation,
 } from "@/features/journal/mutations";
@@ -10,7 +11,10 @@ import type {
   JournalWorkflowSnapshot,
   JournalWorkflowStartResult,
 } from "@/features/journal/types";
-import type { SubmitJournalAnswerInput } from "@/features/journal/validation";
+import type {
+  CompleteJournalInput,
+  SubmitJournalAnswerInput,
+} from "@/features/journal/validation";
 import { JournalApiError, toJournalApiError } from "@/services/journal";
 
 export const JOURNAL_SESSION_DATE_KEY = "serenity:journal-session-date";
@@ -45,6 +49,19 @@ export function getJournalAnswerErrorMessage(error: JournalApiError) {
   }
 }
 
+export function getJournalCompletionErrorMessage(error: JournalApiError) {
+  switch (error.code) {
+    case "INVALID_REQUEST":
+      return "Check the summary and mood, then try saving again.";
+    case "JOURNAL_NOT_FOUND":
+      return "We couldn't find today's journal. Refresh the page and try again.";
+    case "JOURNAL_CONFLICT":
+      return "Your journal changed while we were saving it. Try once more to sync it.";
+    default:
+      return "We couldn't finish saving your journal. Your edits are still here.";
+  }
+}
+
 export function useJournalSession() {
   const [snapshot, setSnapshot] = useState<JournalWorkflowSnapshot | null>(
     null,
@@ -63,10 +80,19 @@ export function useJournalSession() {
     journalId: string;
     input: SubmitJournalAnswerInput;
   } | null>(null);
+  const activeCompletionRequestRef =
+    useRef<Promise<JournalWorkflowSnapshot> | null>(null);
+  const lastCompletionRequestRef = useRef<{
+    journalId: string;
+    input: CompleteJournalInput;
+  } | null>(null);
   const startMutation = useMutation(startOrResumeJournalMutation());
   const { mutateAsync, reset } = startMutation;
   const answerMutation = useMutation(submitJournalAnswerMutation());
   const { mutateAsync: mutateAnswerAsync, reset: resetAnswer } = answerMutation;
+  const completionMutation = useMutation(completeJournalMutation());
+  const { mutateAsync: mutateCompletionAsync, reset: resetCompletion } =
+    completionMutation;
 
   const start = useCallback(() => {
     if (activeRequestRef.current) {
@@ -151,6 +177,59 @@ export function useJournalSession() {
     return executeAnswerRequest(lastAnswerRequestRef.current);
   }, [executeAnswerRequest]);
 
+  const executeCompletionRequest = useCallback(
+    (requestInput: { journalId: string; input: CompleteJournalInput }) => {
+      if (activeCompletionRequestRef.current) {
+        return activeCompletionRequestRef.current;
+      }
+
+      resetCompletion();
+      const request = mutateCompletionAsync(requestInput)
+        .then((result) => {
+          setSnapshot(result);
+          return result;
+        })
+        .finally(() => {
+          activeCompletionRequestRef.current = null;
+        });
+
+      activeCompletionRequestRef.current = request;
+      return request;
+    },
+    [mutateCompletionAsync, resetCompletion],
+  );
+
+  const completeJournal = useCallback(
+    (input: CompleteJournalInput) => {
+      if (!snapshot || snapshot.stage !== "review") {
+        return Promise.reject(
+          new JournalApiError("This journal is not ready to complete.", {
+            code: "JOURNAL_CONFLICT",
+            status: 409,
+          }),
+        );
+      }
+
+      const requestInput = { journalId: snapshot.journal.id, input };
+      lastCompletionRequestRef.current = requestInput;
+      return executeCompletionRequest(requestInput);
+    },
+    [executeCompletionRequest, snapshot],
+  );
+
+  const retryCompletion = useCallback(() => {
+    if (!lastCompletionRequestRef.current) {
+      return Promise.reject(
+        new JournalApiError("There is no journal save to retry.", {
+          code: "JOURNAL_CONFLICT",
+          status: 409,
+        }),
+      );
+    }
+
+    return executeCompletionRequest(lastCompletionRequestRef.current);
+  }, [executeCompletionRequest]);
+
   useEffect(() => {
     if (checkedMarkerRef.current) {
       return;
@@ -181,6 +260,16 @@ export function useJournalSession() {
     () => (answerError ? getJournalAnswerErrorMessage(answerError) : null),
     [answerError],
   );
+  const completionError = completionMutation.error
+    ? toJournalApiError(completionMutation.error)
+    : null;
+  const completionErrorMessage = useMemo(
+    () =>
+      completionError
+        ? getJournalCompletionErrorMessage(completionError)
+        : null,
+    [completionError],
+  );
 
   return {
     snapshot,
@@ -194,5 +283,10 @@ export function useJournalSession() {
     isSubmittingAnswer: answerMutation.isPending,
     answerError,
     answerErrorMessage,
+    completeJournal,
+    retryCompletion,
+    isCompleting: completionMutation.isPending,
+    completionError,
+    completionErrorMessage,
   };
 }
