@@ -1,6 +1,12 @@
 "use client";
 
-import { type KeyboardEvent, useMemo, useState } from "react";
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -112,30 +118,71 @@ function JournalPage() {
       .catch(() => undefined);
   };
 
-  const handleToggleListening = () => {
+  const handleToggleListening = useCallback(() => {
     if (!isListening) {
       stopQuestionSpeech();
     }
     toggleListening();
-  };
+  }, [isListening, stopQuestionSpeech, toggleListening]);
 
   const handleReplayQuestion = () => {
     stopListening();
     replayQuestion();
   };
 
+  useEffect(() => {
+    if (
+      snapshot?.stage !== "answering" ||
+      !snapshot.currentQuestion ||
+      isSubmittingAnswer
+    ) {
+      return;
+    }
+
+    const handleGlobalJournalShortcut = (event: globalThis.KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        if (entry.trim()) {
+          event.preventDefault();
+          document
+            .querySelector<HTMLFormElement>("#journal-question-form")
+            ?.requestSubmit();
+        }
+        return;
+      }
+
+      if (
+        (event.code !== "Space" && event.key !== " ") ||
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+      ) {
+        return;
+      }
+
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest(
+          'textarea, input, select, button, a, [contenteditable="true"]',
+        )
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      handleToggleListening();
+    };
+
+    window.addEventListener("keydown", handleGlobalJournalShortcut);
+    return () =>
+      window.removeEventListener("keydown", handleGlobalJournalShortcut);
+  }, [entry, handleToggleListening, isSubmittingAnswer, snapshot]);
+
   const handleEntryKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Escape" && isListening) {
       event.preventDefault();
       stopListening();
-      return;
-    }
-
-    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-      event.preventDefault();
-      if (!isSubmittingAnswer && entry.trim()) {
-        handleSubmitAnswer();
-      }
     }
   };
 
@@ -283,7 +330,14 @@ function JournalPage() {
                 />
               </div>
 
-              <div className="min-h-0 overflow-y-auto rounded-xl border bg-card p-4 sm:p-5">
+              <form
+                id="journal-question-form"
+                className="min-h-0 overflow-y-auto rounded-xl border bg-card p-4 sm:p-5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  handleSubmitAnswer();
+                }}
+              >
                 <div className="flex flex-col items-center">
                   <button
                     type="button"
@@ -291,6 +345,8 @@ function JournalPage() {
                     onKeyDown={(event) => {
                       if (
                         (event.key === "Enter" || event.key === " ") &&
+                        !event.ctrlKey &&
+                        !event.metaKey &&
                         !event.repeat
                       ) {
                         event.preventDefault();
@@ -339,7 +395,7 @@ function JournalPage() {
                   >
                     {isListening && interimTranscript
                       ? `Hearing: ${interimTranscript}`
-                      : "Focus this microphone button, then use Enter or Space to toggle. Press Escape to stop."}
+                      : "Press Space outside a text field, or focus this button and use Enter. Press Escape to stop."}
                   </p>
                 </div>
 
@@ -395,6 +451,7 @@ function JournalPage() {
                   </p>
                   {entry && (
                     <Button
+                      type="button"
                       variant="ghost"
                       size="sm"
                       disabled={isSubmittingAnswer}
@@ -416,11 +473,10 @@ function JournalPage() {
 
                 <div className="mt-4 flex justify-end border-t pt-4">
                   <Button
-                    type="button"
+                    type="submit"
                     size="lg"
                     className="min-w-36 gap-2"
                     disabled={!entry.trim() || isSubmittingAnswer}
-                    onClick={handleSubmitAnswer}
                     aria-keyshortcuts="Control+Enter Meta+Enter"
                   >
                     {isSubmittingAnswer ? "Saving…" : "Continue"}
@@ -430,7 +486,7 @@ function JournalPage() {
                 <p className="mt-2 text-right text-[11px] text-muted-foreground">
                   Keyboard: Ctrl or ⌘ + Enter to continue
                 </p>
-              </div>
+              </form>
             </section>
           ) : snapshot?.stage === "review" ? (
             <section className="w-full max-w-xl text-center">

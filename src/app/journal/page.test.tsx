@@ -133,15 +133,17 @@ describe("JournalPage start and resume states", () => {
     expect(submitAnswer).toHaveBeenCalledWith("A walk outside gave me energy.");
   });
 
-  it("continues from the textarea with Ctrl+Enter", async () => {
+  it("continues with Ctrl+Enter even when no question control is focused", async () => {
     const user = userEvent.setup();
     mockSession({ snapshot: answeringSnapshot });
     render(<JournalPage />);
 
     await user.type(
       screen.getByLabelText("Your reflection"),
-      "A keyboard reflection.{Control>}{Enter}{/Control}",
+      "A keyboard reflection.",
     );
+    (document.activeElement as HTMLElement).blur();
+    await user.keyboard("{Control>}{Enter}{/Control}");
 
     expect(submitAnswer).toHaveBeenCalledWith("A keyboard reflection.");
   });
@@ -182,6 +184,38 @@ describe("JournalPage start and resume states", () => {
     await user.keyboard("{Enter}");
     await user.keyboard("{Escape}");
     expect(stop).toHaveBeenCalledTimes(2);
+  });
+
+  it("toggles the microphone with Space when no control is focused", async () => {
+    const user = userEvent.setup();
+    const stop = vi.fn();
+    class GlobalShortcutSpeechRecognition {
+      continuous = false;
+      interimResults = false;
+      lang = "";
+      start = vi.fn();
+      stop = stop;
+      onresult = null;
+      onend = null;
+      onerror = null;
+    }
+    window.SpeechRecognition =
+      GlobalShortcutSpeechRecognition as unknown as NonNullable<
+        typeof window.SpeechRecognition
+      >;
+    mockSession({ snapshot: answeringSnapshot });
+    render(<JournalPage />);
+
+    await user.keyboard(" ");
+    expect(
+      screen.getByRole("button", { name: "Stop recording" }),
+    ).toBeInTheDocument();
+
+    await user.keyboard(" ");
+    expect(stop).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole("button", { name: "Start recording" }),
+    ).toBeInTheDocument();
   });
 
   it("writes live speech into the reflection textarea", async () => {
