@@ -130,6 +130,9 @@ describe("JournalPage start and resume states", () => {
       screen.getByRole("heading", { name: "What gave you energy today?" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Question 2 of about 5")).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Microphone status" }),
+    ).toHaveTextContent("Voice input unavailable");
   });
 
   it("submits the typed reflection", async () => {
@@ -289,11 +292,12 @@ describe("JournalPage start and resume states", () => {
     mockSession({ snapshot: answeringSnapshot, isSubmittingAnswer: true });
     view.rerender(<JournalPage />);
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Holding onto your reflection",
-    );
+    expect(
+      screen.getByRole("status", { name: "Saving reflection" }),
+    ).toHaveTextContent("Holding onto your reflection");
     expect(reflection).toHaveValue("A walk outside gave me energy.");
     expect(reflection).toBeDisabled();
+    expect(reflection.closest("form")).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
   });
 

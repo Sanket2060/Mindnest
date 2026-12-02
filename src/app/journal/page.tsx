@@ -226,6 +226,7 @@ function JournalPage() {
           <form
             id="journal-question-form"
             className="min-h-0 overflow-y-auto rounded-xl border bg-card p-4 sm:p-5"
+            aria-busy={isSubmittingAnswer}
             onSubmit={(event) => {
               event.preventDefault();
               handleSubmitAnswer();
@@ -273,21 +274,27 @@ function JournalPage() {
                   <Mic className="size-6 sm:size-7" />
                 )}
               </button>
-              <p className="mt-3 text-sm font-medium">
-                {isListening
-                  ? "Listening… tap to stop"
-                  : isSpeechSupported
-                    ? "Tap to start speaking"
-                    : "Voice input unavailable"}
-              </p>
-              <p
-                id="microphone-help"
-                className="mt-1 text-xs text-muted-foreground"
+              <div
+                role="status"
+                aria-live="polite"
+                aria-label="Microphone status"
               >
-                {isListening && interimTranscript
-                  ? `Hearing: ${interimTranscript}`
-                  : "Press Space outside a text field, or focus this button and use Enter. Press Escape to stop."}
-              </p>
+                <p className="mt-3 text-sm font-medium">
+                  {isListening
+                    ? "Listening… tap to stop"
+                    : isSpeechSupported
+                      ? "Tap to start speaking"
+                      : "Voice input unavailable"}
+                </p>
+                <p
+                  id="microphone-help"
+                  className="mt-1 text-xs text-muted-foreground"
+                >
+                  {isListening && interimTranscript
+                    ? `Hearing: ${interimTranscript}`
+                    : "Press Space outside a text field, or focus this button and use Enter. Press Escape to stop."}
+                </p>
+              </div>
             </div>
 
             <div className="my-4 h-px bg-border" />

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { JournalHistorySidebar } from "@/features/journal/components/journal-history-sidebar";
@@ -75,6 +75,28 @@ describe("JournalHistorySidebar", () => {
     await user.click(
       screen.getAllByRole("button", { name: "Close journal history" })[0],
     );
+    expect(onCloseAction).toHaveBeenCalledOnce();
+  });
+
+  it("treats the mobile panel as a dismissible dialog", async () => {
+    const user = userEvent.setup();
+    const onCloseAction = vi.fn();
+    render(
+      <JournalHistorySidebar
+        mobileOpen
+        desktopOpen={false}
+        onCloseAction={onCloseAction}
+        onOpenTodayAction={vi.fn()}
+        isOpeningToday={false}
+      />,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Journal history" });
+    expect(
+      within(dialog).getByRole("button", { name: "Close journal history" }),
+    ).toHaveFocus();
+
+    await user.keyboard("{Escape}");
     expect(onCloseAction).toHaveBeenCalledOnce();
   });
 });

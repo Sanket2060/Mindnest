@@ -114,7 +114,9 @@ describe("JournalReview", () => {
       />,
     );
 
-    expect(screen.getByLabelText("Your day in a few words")).toBeDisabled();
+    const summary = screen.getByLabelText("Your day in a few words");
+    expect(summary).toBeDisabled();
+    expect(summary.closest("form")).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("radio", { name: "Good" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
   });

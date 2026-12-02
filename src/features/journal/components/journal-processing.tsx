@@ -6,6 +6,7 @@ export function JournalProcessing() {
       className="mt-4 flex items-center gap-3 rounded-xl border border-primary/15 bg-primary/5 px-4 py-3"
       role="status"
       aria-live="polite"
+      aria-label="Saving reflection"
     >
       <div className="relative flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm shadow-primary/20">
         <span className="absolute inset-0 rounded-lg bg-primary/20 motion-safe:animate-ping motion-reduce:animate-none" />

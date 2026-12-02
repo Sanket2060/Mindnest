@@ -2,6 +2,7 @@
 
 import { BookOpen, MessageSquare, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
 type SidebarPanelProps = {
@@ -9,6 +10,7 @@ type SidebarPanelProps = {
   onOpenTodayAction: () => void;
   isOpeningToday: boolean;
   className: string;
+  modal?: boolean;
 };
 
 function SidebarPanel({
@@ -16,6 +18,7 @@ function SidebarPanel({
   onOpenTodayAction,
   isOpeningToday,
   className,
+  modal = false,
 }: SidebarPanelProps) {
   const router = useRouter();
 
@@ -23,6 +26,8 @@ function SidebarPanel({
     <aside
       className={className}
       aria-label="Journal history"
+      role={modal ? "dialog" : undefined}
+      aria-modal={modal ? true : undefined}
       data-testid="journal-history-sidebar"
     >
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-5">
@@ -42,6 +47,7 @@ function SidebarPanel({
           size="icon"
           className="size-8 shrink-0"
           onClick={onCloseAction}
+          autoFocus={modal}
         >
           <X className="size-4" />
           <span className="sr-only">Close journal history</span>
@@ -110,6 +116,22 @@ export function JournalHistorySidebar({
   onOpenTodayAction,
   isOpeningToday,
 }: JournalHistorySidebarProps) {
+  useEffect(() => {
+    if (!mobileOpen) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseAction();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileOpen, onCloseAction]);
+
   return (
     <>
       {mobileOpen && (
@@ -125,6 +147,7 @@ export function JournalHistorySidebar({
             onCloseAction={onCloseAction}
             onOpenTodayAction={onOpenTodayAction}
             isOpeningToday={isOpeningToday}
+            modal
           />
         </>
       )}

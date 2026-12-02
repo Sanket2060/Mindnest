@@ -80,6 +80,7 @@ export function JournalReview({
       <form
         className="min-h-0 overflow-y-auto rounded-2xl border bg-card shadow-sm"
         onSubmit={handleSubmit}
+        aria-busy={isSaving}
       >
         <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
           <div className="space-y-6">
