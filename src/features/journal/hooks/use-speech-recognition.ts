@@ -6,7 +6,7 @@ import type {
   SpeechRecognitionProviderFactory,
   SpeechRecognitionStatus,
 } from "@/features/journal/speech-recognition/provider-types";
-import { createWebSpeechProvider } from "@/features/journal/speech-recognition/providers/web-speech-provider";
+import { createJournalSpeechProvider } from "@/features/journal/speech-recognition/journal-provider";
 
 type UseSpeechRecognitionOptions = {
   transcript: string;
@@ -28,7 +28,7 @@ export function useSpeechRecognition({
   onTranscriptChangeAction: onTranscriptChange,
   resetKey,
   disabled = false,
-  providerFactory = createWebSpeechProvider,
+  providerFactory = createJournalSpeechProvider,
 }: UseSpeechRecognitionOptions) {
   const [status, setStatus] = useState<SpeechRecognitionStatus>("idle");
   const [isSupported, setIsSupported] = useState(false);

@@ -3,6 +3,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSpeechRecognition } from "@/features/journal/hooks/use-speech-recognition";
+import { createWebSpeechProvider } from "@/features/journal/speech-recognition/providers/web-speech-provider";
+import type {
+  SpeechRecognitionProviderCallbacks,
+  SpeechRecognitionProviderFactory,
+} from "@/features/journal/speech-recognition/provider-types";
 
 class FakeSpeechRecognition {
   static instances: FakeSpeechRecognition[] = [];
@@ -43,6 +48,7 @@ describe("useSpeechRecognition", () => {
         transcript: "",
         onTranscriptChangeAction: onTranscriptChange,
         resetKey: "question-1",
+        providerFactory: createWebSpeechProvider,
       }),
     );
 
@@ -59,6 +65,7 @@ describe("useSpeechRecognition", () => {
         transcript: "Typed beginning.",
         onTranscriptChangeAction: onTranscriptChange,
         resetKey: "question-1",
+        providerFactory: createWebSpeechProvider,
       }),
     );
 
@@ -87,6 +94,7 @@ describe("useSpeechRecognition", () => {
         transcript: "Voice draft",
         onTranscriptChangeAction: onTranscriptChange,
         resetKey: "question-1",
+        providerFactory: createWebSpeechProvider,
       }),
     );
 
@@ -109,6 +117,7 @@ describe("useSpeechRecognition", () => {
           transcript: "Draft",
           onTranscriptChangeAction: onTranscriptChange,
           resetKey,
+          providerFactory: createWebSpeechProvider,
         }),
       { initialProps: { resetKey: "question-1" } },
     );
@@ -127,6 +136,7 @@ describe("useSpeechRecognition", () => {
         transcript: "",
         onTranscriptChangeAction: vi.fn(),
         resetKey: "question-1",
+        providerFactory: createWebSpeechProvider,
       }),
     );
 
@@ -136,5 +146,67 @@ describe("useSpeechRecognition", () => {
 
     expect(result.current.isListening).toBe(false);
     expect(result.current.speechError).toContain("permission");
+  });
+
+  it("preserves manual edits made while final transcription is pending", async () => {
+    let callbacks!: SpeechRecognitionProviderCallbacks;
+    const providerFactory: SpeechRecognitionProviderFactory = (nextCallbacks) => {
+      callbacks = nextCallbacks;
+      return {
+        isSupported: true,
+        start: vi.fn(async () => callbacks.onStatusChange("recording")),
+        stop: vi.fn(async () => callbacks.onStatusChange("transcribing")),
+        cancel: vi.fn(),
+        dispose: vi.fn(),
+      };
+    };
+    const onTranscriptChange = vi.fn();
+    const { result } = renderHook(() =>
+      useSpeechRecognition({
+        transcript: "Typed beginning.",
+        onTranscriptChangeAction: onTranscriptChange,
+        resetKey: "question-1",
+        providerFactory,
+      }),
+    );
+
+    await act(async () => result.current.start());
+    await act(async () => result.current.stop());
+    act(() => result.current.updateTranscript("Manually corrected."));
+    act(() => callbacks.onFinalTranscript("Aaja ramailo bhayo."));
+
+    expect(onTranscriptChange).toHaveBeenLastCalledWith(
+      "Manually corrected. Aaja ramailo bhayo.",
+    );
+  });
+
+  it("ignores results emitted by a provider from an earlier question", () => {
+    const providerCallbacks: SpeechRecognitionProviderCallbacks[] = [];
+    const providerFactory: SpeechRecognitionProviderFactory = (callbacks) => {
+      providerCallbacks.push(callbacks);
+      return {
+        isSupported: true,
+        start: vi.fn(async () => undefined),
+        stop: vi.fn(async () => undefined),
+        cancel: vi.fn(),
+        dispose: vi.fn(),
+      };
+    };
+    const onTranscriptChange = vi.fn();
+    const { rerender } = renderHook(
+      ({ resetKey }) =>
+        useSpeechRecognition({
+          transcript: "Current text.",
+          onTranscriptChangeAction: onTranscriptChange,
+          resetKey,
+          providerFactory,
+        }),
+      { initialProps: { resetKey: "question-1" } },
+    );
+
+    rerender({ resetKey: "question-2" });
+    act(() => providerCallbacks[0].onFinalTranscript("Stale result."));
+
+    expect(onTranscriptChange).not.toHaveBeenCalled();
   });
 });

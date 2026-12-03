@@ -77,6 +77,28 @@ describe("POST /api/transcriptions/groq", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("rejects unsupported file types before contacting Groq", async () => {
+    const body = new FormData();
+    body.append(
+      "file",
+      new File(["not audio"], "notes.txt", { type: "text/plain" }),
+    );
+    body.append("model", "whisper-large-v3-turbo");
+    body.append("language", "auto");
+    body.append("prompt", "");
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+
+    const response = await POST(
+      new Request("http://localhost/api/transcriptions/groq", {
+        method: "POST",
+        body,
+      }),
+    );
+
+    expect(response.status).toBe(415);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("reports missing server configuration without exposing details", async () => {
     delete process.env.GROQ_API_KEY;
 
