@@ -21,6 +21,14 @@ function stopStream(stream: MediaStream | null) {
   stream?.getTracks().forEach((track) => track.stop());
 }
 
+export function isAudioCaptureSupported() {
+  return (
+    typeof navigator !== "undefined" &&
+    Boolean(navigator.mediaDevices?.getUserMedia) &&
+    typeof MediaRecorder !== "undefined"
+  );
+}
+
 export function getMicrophoneErrorMessage(error: unknown) {
   if (
     error instanceof DOMException &&

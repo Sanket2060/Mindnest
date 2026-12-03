@@ -33,6 +33,10 @@ export function useSpeechRecognition({
   const [status, setStatus] = useState<SpeechRecognitionStatus>("idle");
   const [isSupported, setIsSupported] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
+  const [recordingDurationMs, setRecordingDurationMs] = useState(0);
+  const [audioLevels, setAudioLevels] = useState<number[]>(() =>
+    Array.from({ length: 32 }, () => 0),
+  );
   const [speechError, setSpeechError] = useState<{
     resetKey: string;
     message: string;
@@ -86,6 +90,10 @@ export function useSpeechRecognition({
         setSpeechError({ resetKey: resetKeyRef.current, message });
         updateStatus("error");
       },
+      onAudioLevel: (level) => {
+        setAudioLevels((current) => [...current.slice(1), level]);
+      },
+      onRecordingDurationChange: setRecordingDurationMs,
     });
 
     providerRef.current = provider;
@@ -124,6 +132,8 @@ export function useSpeechRecognition({
 
     setSpeechError(null);
     setInterimTranscript("");
+    setRecordingDurationMs(0);
+    setAudioLevels(Array.from({ length: 32 }, () => 0));
     committedTranscriptRef.current = transcriptRef.current;
     await provider.start();
   }, [disabled, updateStatus]);
@@ -151,6 +161,8 @@ export function useSpeechRecognition({
     isSupported,
     isListening: status === "recording",
     isTranscribing: status === "transcribing",
+    recordingDurationMs,
+    audioLevels,
     interimTranscript,
     speechError:
       speechError?.resetKey === resetKey ? speechError.message : null,

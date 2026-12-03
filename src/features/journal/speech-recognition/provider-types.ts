@@ -10,6 +10,7 @@ export type SpeechRecognitionProviderCallbacks = {
   onFinalTranscript: (transcript: string) => void;
   onError: (message: string) => void;
   onAudioLevel?: (level: number) => void;
+  onRecordingDurationChange?: (durationMs: number) => void;
 };
 
 export interface SpeechRecognitionProvider {
