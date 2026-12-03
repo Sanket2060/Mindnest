@@ -19,6 +19,7 @@ import type {
   WhisperProgress,
 } from "@/features/journal/speech-recognition/types";
 import { WhisperWorkerClient } from "@/features/journal/speech-recognition/whisper-worker-client";
+import { GroqWhisperPoc } from "@/features/journal/speech-recognition/groq/groq-whisper-poc";
 
 type PocStatus =
   "idle" | "recording" | "initializing" | "transcribing" | "complete" | "error";
@@ -486,6 +487,7 @@ export function WhisperPoc() {
             English audio, especially with noise or overlapping voices.
           </p>
         </section>
+        <GroqWhisperPoc />
       </div>
     </main>
   );
