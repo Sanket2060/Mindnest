@@ -35,7 +35,7 @@ describe("useSpeechRecognition", () => {
     delete window.webkitSpeechRecognition;
   });
 
-  it("reports unsupported browsers without preventing typed input", () => {
+  it("reports unsupported browsers without preventing typed input", async () => {
     delete window.SpeechRecognition;
     const onTranscriptChange = vi.fn();
     const { result } = renderHook(() =>
@@ -46,13 +46,13 @@ describe("useSpeechRecognition", () => {
       }),
     );
 
-    act(() => result.current.start());
+    await act(async () => result.current.start());
 
     expect(result.current.isSupported).toBe(false);
     expect(result.current.speechError).toContain("not available");
   });
 
-  it("combines final and interim speech with the existing transcript", () => {
+  it("combines final and interim speech with the existing transcript", async () => {
     const onTranscriptChange = vi.fn();
     const { result } = renderHook(() =>
       useSpeechRecognition({
@@ -62,7 +62,7 @@ describe("useSpeechRecognition", () => {
       }),
     );
 
-    act(() => result.current.start());
+    await act(async () => result.current.start());
     const recognition = FakeSpeechRecognition.instances[0];
     act(() => {
       recognition.onresult?.({
@@ -80,7 +80,7 @@ describe("useSpeechRecognition", () => {
     expect(result.current.isListening).toBe(true);
   });
 
-  it("stops recognition before applying a typed correction", () => {
+  it("stops recognition before applying a typed correction", async () => {
     const onTranscriptChange = vi.fn();
     const { result } = renderHook(() =>
       useSpeechRecognition({
@@ -90,7 +90,7 @@ describe("useSpeechRecognition", () => {
       }),
     );
 
-    act(() => result.current.start());
+    await act(async () => result.current.start());
     const recognition = FakeSpeechRecognition.instances[0];
     act(() => result.current.updateTranscript("Corrected typed draft"));
 
@@ -101,7 +101,7 @@ describe("useSpeechRecognition", () => {
     expect(result.current.isListening).toBe(false);
   });
 
-  it("stops and cleans up when the question changes", () => {
+  it("stops and cleans up when the question changes", async () => {
     const onTranscriptChange = vi.fn();
     const { result, rerender } = renderHook(
       ({ resetKey }) =>
@@ -113,7 +113,7 @@ describe("useSpeechRecognition", () => {
       { initialProps: { resetKey: "question-1" } },
     );
 
-    act(() => result.current.start());
+    await act(async () => result.current.start());
     const recognition = FakeSpeechRecognition.instances[0];
     rerender({ resetKey: "question-2" });
 
@@ -121,7 +121,7 @@ describe("useSpeechRecognition", () => {
     expect(result.current.isListening).toBe(false);
   });
 
-  it("reports microphone permission errors", () => {
+  it("reports microphone permission errors", async () => {
     const { result } = renderHook(() =>
       useSpeechRecognition({
         transcript: "",
@@ -130,7 +130,7 @@ describe("useSpeechRecognition", () => {
       }),
     );
 
-    act(() => result.current.start());
+    await act(async () => result.current.start());
     const recognition = FakeSpeechRecognition.instances[0];
     act(() => recognition.onerror?.({ error: "not-allowed" } as never));
 

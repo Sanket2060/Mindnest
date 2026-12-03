@@ -1,45 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-
-type SpeechRecognitionResultLike = {
-  isFinal: boolean;
-  0: { transcript: string };
-};
-
-type SpeechRecognitionEventLike = {
-  results: ArrayLike<SpeechRecognitionResultLike>;
-};
-
-type SpeechRecognitionErrorEventLike = {
-  error?: string;
-};
-
-type SpeechRecognitionLike = {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  start: () => void;
-  stop: () => void;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onend: (() => void) | null;
-  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
-};
-
-type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
-
-declare global {
-  interface Window {
-    SpeechRecognition?: SpeechRecognitionConstructor;
-    webkitSpeechRecognition?: SpeechRecognitionConstructor;
-  }
-}
+import type {
+  SpeechRecognitionProvider,
+  SpeechRecognitionProviderFactory,
+  SpeechRecognitionStatus,
+} from "@/features/journal/speech-recognition/provider-types";
+import { createWebSpeechProvider } from "@/features/journal/speech-recognition/providers/web-speech-provider";
 
 type UseSpeechRecognitionOptions = {
   transcript: string;
   onTranscriptChangeAction: (transcript: string) => void;
   resetKey: string;
   disabled?: boolean;
+  providerFactory?: SpeechRecognitionProviderFactory;
 };
 
 function joinTranscript(...parts: string[]) {
@@ -54,19 +28,27 @@ export function useSpeechRecognition({
   onTranscriptChangeAction: onTranscriptChange,
   resetKey,
   disabled = false,
+  providerFactory = createWebSpeechProvider,
 }: UseSpeechRecognitionOptions) {
-  const [isListening, setIsListening] = useState(false);
+  const [status, setStatus] = useState<SpeechRecognitionStatus>("idle");
+  const [isSupported, setIsSupported] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
   const [speechError, setSpeechError] = useState<{
     resetKey: string;
     message: string;
   } | null>(null);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const providerRef = useRef<SpeechRecognitionProvider | null>(null);
   const transcriptRef = useRef(transcript);
+  const committedTranscriptRef = useRef(transcript);
   const onTranscriptChangeRef = useRef(onTranscriptChange);
-  const sessionBaseRef = useRef("");
-  const finalTranscriptRef = useRef("");
   const resetKeyRef = useRef(resetKey);
+  const statusRef = useRef<SpeechRecognitionStatus>("idle");
+  const generationRef = useRef(0);
+
+  const updateStatus = useCallback((nextStatus: SpeechRecognitionStatus) => {
+    statusRef.current = nextStatus;
+    setStatus(nextStatus);
+  }, []);
 
   useEffect(() => {
     transcriptRef.current = transcript;
@@ -74,148 +56,107 @@ export function useSpeechRecognition({
     resetKeyRef.current = resetKey;
   }, [onTranscriptChange, resetKey, transcript]);
 
-  const isSupported =
-    typeof window !== "undefined" &&
-    Boolean(window.SpeechRecognition ?? window.webkitSpeechRecognition);
+  useEffect(() => {
+    const generation = ++generationRef.current;
+    const provider = providerFactory({
+      onStatusChange: updateStatus,
+      onInterimTranscript: (nextInterimTranscript) => {
+        if (generationRef.current !== generation) return;
+        setInterimTranscript(nextInterimTranscript);
+        const nextTranscript = joinTranscript(
+          committedTranscriptRef.current,
+          nextInterimTranscript,
+        );
+        transcriptRef.current = nextTranscript;
+        onTranscriptChangeRef.current(nextTranscript);
+      },
+      onFinalTranscript: (finalTranscript) => {
+        if (generationRef.current !== generation) return;
+        const nextTranscript = joinTranscript(
+          committedTranscriptRef.current,
+          finalTranscript,
+        );
+        committedTranscriptRef.current = nextTranscript;
+        transcriptRef.current = nextTranscript;
+        onTranscriptChangeRef.current(nextTranscript);
+      },
+      onError: (message) => {
+        if (generationRef.current !== generation) return;
+        setInterimTranscript("");
+        setSpeechError({ resetKey: resetKeyRef.current, message });
+        updateStatus("error");
+      },
+    });
 
-  const stop = useCallback(() => {
-    const recognition = recognitionRef.current;
-    recognitionRef.current = null;
+    providerRef.current = provider;
+    setIsSupported(provider.isSupported);
 
-    if (recognition) {
-      recognition.onresult = null;
-      recognition.onend = null;
-      recognition.onerror = null;
-      recognition.stop();
-    }
+    return () => {
+      generationRef.current += 1;
+      provider.dispose();
+      if (providerRef.current === provider) providerRef.current = null;
+    };
+  }, [providerFactory, resetKey, updateStatus]);
 
-    sessionBaseRef.current = transcriptRef.current;
-    finalTranscriptRef.current = "";
+  const cancel = useCallback(() => {
+    providerRef.current?.cancel();
     setInterimTranscript("");
-    setIsListening(false);
+    updateStatus("idle");
+  }, [updateStatus]);
+
+  const stop = useCallback(async () => {
+    await providerRef.current?.stop();
   }, []);
 
-  const start = useCallback(() => {
-    if (disabled || recognitionRef.current) {
-      return;
-    }
+  const start = useCallback(async () => {
+    if (disabled || statusRef.current !== "idle") return;
 
-    const Recognition =
-      window.SpeechRecognition ?? window.webkitSpeechRecognition;
-
-    if (!Recognition) {
+    const provider = providerRef.current;
+    if (!provider?.isSupported) {
       setSpeechError({
         resetKey: resetKeyRef.current,
         message:
           "Voice input is not available in this browser. You can type your reflection instead.",
       });
+      updateStatus("error");
       return;
     }
 
     setSpeechError(null);
     setInterimTranscript("");
-    sessionBaseRef.current = transcriptRef.current;
-    finalTranscriptRef.current = "";
+    committedTranscriptRef.current = transcriptRef.current;
+    await provider.start();
+  }, [disabled, updateStatus]);
 
-    const recognition = new Recognition();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.lang = "en-US";
-
-    recognition.onresult = (event) => {
-      let finalText = "";
-      let interimText = "";
-
-      for (let index = 0; index < event.results.length; index += 1) {
-        const result = event.results[index];
-        if (result.isFinal) {
-          finalText += `${result[0].transcript} `;
-        } else {
-          interimText += `${result[0].transcript} `;
-        }
-      }
-
-      finalTranscriptRef.current = finalText.trim();
-      const nextInterim = interimText.trim();
-      setInterimTranscript(nextInterim);
-      onTranscriptChangeRef.current(
-        joinTranscript(
-          sessionBaseRef.current,
-          finalTranscriptRef.current,
-          nextInterim,
-        ),
-      );
-    };
-
-    recognition.onend = () => {
-      if (recognitionRef.current === recognition) {
-        recognitionRef.current = null;
-        setInterimTranscript("");
-        setIsListening(false);
-      }
-    };
-
-    recognition.onerror = (event) => {
-      recognitionRef.current = null;
-      setInterimTranscript("");
-      setIsListening(false);
-      setSpeechError({
-        resetKey: resetKeyRef.current,
-        message:
-          event.error === "not-allowed" || event.error === "service-not-allowed"
-            ? "Microphone access was blocked. Allow microphone permission or type your reflection instead."
-            : "We couldn't hear you clearly. Check your microphone and try again.",
-      });
-    };
-
-    recognitionRef.current = recognition;
-
-    try {
-      recognition.start();
-      setIsListening(true);
-    } catch {
-      recognitionRef.current = null;
-      setIsListening(false);
-      setSpeechError({
-        resetKey: resetKeyRef.current,
-        message: "We couldn't start the microphone. Please try again.",
-      });
+  const toggle = useCallback(async () => {
+    if (statusRef.current === "recording") await stop();
+    else if (statusRef.current === "idle" || statusRef.current === "error") {
+      updateStatus("idle");
+      await start();
     }
-  }, [disabled]);
-
-  const toggle = useCallback(() => {
-    if (isListening) {
-      stop();
-    } else {
-      start();
-    }
-  }, [isListening, start, stop]);
+  }, [start, stop, updateStatus]);
 
   const updateTranscript = useCallback(
     (nextTranscript: string) => {
-      if (recognitionRef.current) {
-        stop();
-      }
+      if (statusRef.current === "recording") cancel();
+      committedTranscriptRef.current = nextTranscript;
       transcriptRef.current = nextTranscript;
-      sessionBaseRef.current = nextTranscript;
-      finalTranscriptRef.current = "";
       onTranscriptChangeRef.current(nextTranscript);
     },
-    [stop],
+    [cancel],
   );
 
-  useEffect(() => {
-    return () => stop();
-  }, [resetKey, stop]);
-
   return {
+    status,
     isSupported,
-    isListening,
+    isListening: status === "recording",
+    isTranscribing: status === "transcribing",
     interimTranscript,
     speechError:
       speechError?.resetKey === resetKey ? speechError.message : null,
     start,
     stop,
+    cancel,
     toggle,
     updateTranscript,
   };
