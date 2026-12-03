@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { JournalReview } from "@/features/journal/components/journal-review";
+import type { JournalWorkflowSnapshot } from "@/features/journal/types";
+
+const reviewSnapshot: JournalWorkflowSnapshot = {
+  stage: "review",
+  journal: {
+    id: "11111111-1111-1111-1111-111111111111",
+    journalDate: "2026-12-02",
+    status: "in_progress",
+    summary: "I slowed down and noticed the good parts of my day.",
+    moodRating: 4,
+  },
+  questions: Array.from({ length: 5 }, (_, index) => ({
+    number: (index + 1) as 1 | 2 | 3 | 4 | 5,
+    questionText: `Reflection question ${index + 1}?`,
+    answerText: `Reflection answer ${index + 1}.`,
+  })),
+  currentQuestion: null,
+  progress: { answeredCount: 5, totalQuestions: 5 },
+};
+
+describe("JournalReview", () => {
+  it("initializes the editable summary and mood from the server snapshot", () => {
+    render(<JournalReview snapshot={reviewSnapshot} onSaveAction={vi.fn()} />);
+
+    expect(screen.getByLabelText("Your day in a few words")).toHaveValue(
+      reviewSnapshot.journal.summary,
+    );
+    expect(screen.getByRole("radio", { name: "Good" })).toBeChecked();
+    expect(screen.getByText("Selected mood: Good")).toBeInTheDocument();
+  });
+
+  it("shows all questions and answers as read-only content", () => {
+    render(<JournalReview snapshot={reviewSnapshot} onSaveAction={vi.fn()} />);
+
+    expect(screen.getByText("Reflection question 1?")).toBeInTheDocument();
+    expect(screen.getByText("Reflection answer 5.")).toBeInTheDocument();
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+  });
+
+  it("submits edited review values", async () => {
+    const user = userEvent.setup();
+    const onSaveAction = vi.fn();
+    render(
+      <JournalReview snapshot={reviewSnapshot} onSaveAction={onSaveAction} />,
+    );
+
+    const summary = screen.getByLabelText("Your day in a few words");
+    await user.clear(summary);
+    await user.type(summary, "A more accurate summary.");
+    await user.click(screen.getByRole("radio", { name: "Great" }));
+    await user.click(screen.getByRole("button", { name: "Save journal" }));
+
+    expect(onSaveAction).toHaveBeenCalledWith({
+      summary: "A more accurate summary.",
+      moodRating: 5,
+    });
+  });
+
+  it("rejects an empty summary", async () => {
+    const user = userEvent.setup();
+    const onSaveAction = vi.fn();
+    render(
+      <JournalReview snapshot={reviewSnapshot} onSaveAction={onSaveAction} />,
+    );
+
+    await user.clear(screen.getByLabelText("Your day in a few words"));
+    await user.click(screen.getByRole("button", { name: "Save journal" }));
+
+    expect(onSaveAction).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Add a short summary before saving your journal."),
+    ).toHaveAttribute("role", "alert");
+  });
+
+  it("keeps final saving disabled until the completion step is connected", () => {
+    render(<JournalReview snapshot={reviewSnapshot} />);
+
+    expect(screen.getByRole("button", { name: "Save journal" })).toBeDisabled();
+  });
+
+  it("preserves edits and offers retry after completion fails", async () => {
+    const user = userEvent.setup();
+    const onRetryAction = vi.fn();
+    render(
+      <JournalReview
+        snapshot={reviewSnapshot}
+        onSaveAction={vi.fn()}
+        completionErrorMessage="We couldn't finish saving your journal."
+        onRetryAction={onRetryAction}
+      />,
+    );
+
+    const summary = screen.getByLabelText("Your day in a few words");
+    await user.clear(summary);
+    await user.type(summary, "My unsaved edited summary.");
+    await user.click(screen.getByRole("button", { name: "Retry same review" }));
+
+    expect(summary).toHaveValue("My unsaved edited summary.");
+    expect(onRetryAction).toHaveBeenCalledOnce();
+  });
+
+  it("locks editing while the completion request is pending", () => {
+    render(
+      <JournalReview
+        snapshot={reviewSnapshot}
+        onSaveAction={vi.fn()}
+        isSaving
+      />,
+    );
+
+    const summary = screen.getByLabelText("Your day in a few words");
+    expect(summary).toBeDisabled();
+    expect(summary.closest("form")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("radio", { name: "Good" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+  });
+});

@@ -43,6 +43,34 @@
       "when": 1789463694277,
       "tag": "0005_amused_millenium_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794456677943,
+      "tag": "0006_naive_iceman",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794471230352,
+      "tag": "0007_yielding_peter_quill",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794823173506,
+      "tag": "0008_thankful_lady_bullseye",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794899757482,
+      "tag": "0009_fresh_arachne",
+      "breakpoints": true
     }
   ]
 }

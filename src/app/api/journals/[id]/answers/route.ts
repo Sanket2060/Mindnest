@@ -1,0 +1,55 @@
+import { TEMPORARY_CURRENT_USER_ID } from "@/features/journal/constants";
+import { JournalNotFoundError } from "@/features/journal/server/journal-service";
+import {
+  JournalWorkflowConflictError,
+  submitJournalAnswer,
+} from "@/features/journal/server/journal-workflow-service";
+import { submitJournalAnswerSchema } from "@/features/journal/validation";
+import { journalApiError } from "@/features/journal/server/journal-api-response";
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await params;
+    const body = await request.json();
+    const validation = submitJournalAnswerSchema.safeParse(body);
+
+    if (!validation.success) {
+      return journalApiError(
+        "INVALID_REQUEST",
+        "Invalid input.",
+        400,
+        validation.error.flatten(),
+      );
+    }
+
+    const result = await submitJournalAnswer(
+      TEMPORARY_CURRENT_USER_ID,
+      id,
+      validation.data,
+    );
+
+    return Response.json(result);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return journalApiError("INVALID_REQUEST", "Invalid JSON body.", 400);
+    }
+
+    if (error instanceof JournalNotFoundError) {
+      return journalApiError("JOURNAL_NOT_FOUND", error.message, 404);
+    }
+
+    if (error instanceof JournalWorkflowConflictError) {
+      return journalApiError("JOURNAL_CONFLICT", error.message, 409);
+    }
+
+    console.error("Failed to submit journal answer:", error);
+    return journalApiError(
+      "INTERNAL_ERROR",
+      "Failed to submit journal answer.",
+      500,
+    );
+  }
+}

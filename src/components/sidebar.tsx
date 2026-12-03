@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, MessageSquare, Trash2, X } from "lucide-react";
+import { BookOpen, Plus, MessageSquare, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -65,6 +65,20 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             className="absolute right-2 top-3 h-8 w-8 md:hidden"
           >
             <X className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <div className="px-3 pb-3">
+          <Button
+            onClick={() => {
+              router.push("/journal");
+              onClose();
+            }}
+            variant="ghost"
+            className="w-full justify-start gap-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          >
+            <BookOpen className="h-4 w-4" />
+            Journal
           </Button>
         </div>
 
