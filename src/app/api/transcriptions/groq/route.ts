@@ -2,6 +2,7 @@ import {
   GROQ_MAX_AUDIO_BYTES,
   isGroqTranscriptionModel,
 } from "@/features/journal/speech-recognition/groq/constants";
+import { isWhisperTrialAvailable } from "@/features/journal/speech-recognition/trial-availability";
 
 const GROQ_TRANSCRIPTION_URL =
   "https://api.groq.com/openai/v1/audio/transcriptions";
@@ -22,7 +23,7 @@ function getGroqError(payload: unknown) {
 }
 
 export async function POST(request: Request) {
-  if (process.env.NODE_ENV === "production") {
+  if (!isWhisperTrialAvailable()) {
     return errorResponse("Not found.", 404);
   }
 
