@@ -56,7 +56,9 @@ function JournalPage() {
   const questionText = snapshot?.currentQuestion?.questionText ?? "";
   const {
     isSupported: isQuestionSpeechSupported,
+    isLoading: isQuestionSpeechLoading,
     isSpeaking: isQuestionSpeaking,
+    speechError: questionSpeechError,
     replay: replayQuestion,
     stop: stopQuestionSpeech,
   } = useQuestionSpeech({
@@ -238,7 +240,9 @@ function JournalPage() {
             </p>
             <QuestionSpeechControl
               isSupported={isQuestionSpeechSupported}
+              isLoading={isQuestionSpeechLoading}
               isSpeaking={isQuestionSpeaking}
+              error={questionSpeechError}
               onReplay={handleReplayQuestion}
               onStop={stopQuestionSpeech}
             />

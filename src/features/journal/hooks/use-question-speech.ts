@@ -1,70 +1,67 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createJournalQuestionSpeechProvider } from "@/features/journal/speech-synthesis/journal-provider";
+import type {
+  QuestionSpeechProvider,
+  QuestionSpeechProviderFactory,
+  QuestionSpeechStatus,
+} from "@/features/journal/speech-synthesis/provider-types";
 
 type UseQuestionSpeechOptions = {
   questionText: string;
   questionKey: string;
   enabled?: boolean;
+  providerFactory?: QuestionSpeechProviderFactory;
 };
 
 export function useQuestionSpeech({
   questionText,
   questionKey,
   enabled = true,
+  providerFactory = createJournalQuestionSpeechProvider,
 }: UseQuestionSpeechOptions) {
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const [status, setStatus] = useState<QuestionSpeechStatus>("idle");
+  const [isSupported, setIsSupported] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  const providerRef = useRef<QuestionSpeechProvider | null>(null);
   const spokenQuestionRef = useRef<string | null>(null);
+  const generationRef = useRef(0);
 
-  const isSupported =
-    typeof window !== "undefined" &&
-    "speechSynthesis" in window &&
-    typeof window.SpeechSynthesisUtterance === "function";
+  useEffect(() => {
+    const generation = ++generationRef.current;
+    const provider = providerFactory({
+      onStatusChange: (nextStatus) => {
+        if (generationRef.current === generation) setStatus(nextStatus);
+      },
+      onError: (message) => {
+        if (generationRef.current !== generation) return;
+        setSpeechError(message);
+        setStatus("error");
+      },
+    });
+    providerRef.current = provider;
+    setIsSupported(provider.isSupported);
+
+    return () => {
+      generationRef.current += 1;
+      provider.dispose();
+      if (providerRef.current === provider) providerRef.current = null;
+    };
+  }, [providerFactory]);
 
   const stop = useCallback(() => {
-    const utterance = utteranceRef.current;
-    utteranceRef.current = null;
-
-    if (utterance) {
-      utterance.onend = null;
-      utterance.onerror = null;
-    }
-
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-    setIsSpeaking(false);
+    providerRef.current?.stop();
+    setStatus("idle");
   }, []);
 
-  const speak = useCallback(() => {
-    if (!enabled || !isSupported || !questionText.trim()) {
+  const speak = useCallback(async () => {
+    if (!enabled || !questionText.trim() || !providerRef.current?.isSupported) {
       return;
     }
-
-    stop();
-    const utterance = new window.SpeechSynthesisUtterance(questionText);
-    utterance.lang = "en-US";
-    utterance.rate = 0.95;
-    utterance.pitch = 1;
-
-    utterance.onend = () => {
-      if (utteranceRef.current === utterance) {
-        utteranceRef.current = null;
-        setIsSpeaking(false);
-      }
-    };
-    utterance.onerror = () => {
-      if (utteranceRef.current === utterance) {
-        utteranceRef.current = null;
-        setIsSpeaking(false);
-      }
-    };
-
-    utteranceRef.current = utterance;
-    window.speechSynthesis.speak(utterance);
-    setIsSpeaking(true);
-  }, [enabled, isSupported, questionText, stop]);
+    setSpeechError(null);
+    await providerRef.current.speak(questionText);
+  }, [enabled, questionText]);
 
   useEffect(() => {
     const spokenQuestionKey = `${questionKey}:${questionText}`;
@@ -79,7 +76,7 @@ export function useQuestionSpeech({
 
     const timeoutId = window.setTimeout(() => {
       spokenQuestionRef.current = spokenQuestionKey;
-      speak();
+      void speak();
     }, 150);
 
     return () => window.clearTimeout(timeoutId);
@@ -91,7 +88,9 @@ export function useQuestionSpeech({
 
   return {
     isSupported,
-    isSpeaking,
+    isLoading: status === "loading",
+    isSpeaking: status === "speaking",
+    speechError,
     replay: speak,
     stop,
   };

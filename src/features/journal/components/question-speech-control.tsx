@@ -1,16 +1,20 @@
-import { Volume2, VolumeX } from "lucide-react";
+import { LoaderCircle, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type QuestionSpeechControlProps = {
   isSupported: boolean;
+  isLoading: boolean;
   isSpeaking: boolean;
+  error?: string | null;
   onReplay: () => void;
   onStop: () => void;
 };
 
 export function QuestionSpeechControl({
   isSupported,
+  isLoading,
   isSpeaking,
+  error,
   onReplay,
   onStop,
 }: QuestionSpeechControlProps) {
@@ -19,20 +23,33 @@ export function QuestionSpeechControl({
   }
 
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      className="mt-3 gap-2 text-muted-foreground hover:text-foreground"
-      aria-pressed={isSpeaking}
-      onClick={isSpeaking ? onStop : onReplay}
-    >
-      {isSpeaking ? (
-        <VolumeX className="size-3.5" />
-      ) : (
-        <Volume2 className="size-3.5" />
+    <div className="mt-3 flex flex-col items-center">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="gap-2 text-muted-foreground hover:text-foreground"
+        aria-pressed={isSpeaking || isLoading}
+        onClick={isSpeaking || isLoading ? onStop : onReplay}
+      >
+        {isLoading ? (
+          <LoaderCircle className="size-3.5 animate-spin" />
+        ) : isSpeaking ? (
+          <VolumeX className="size-3.5" />
+        ) : (
+          <Volume2 className="size-3.5" />
+        )}
+        {isLoading
+          ? "Preparing natural voice…"
+          : isSpeaking
+            ? "Stop question audio"
+            : "Replay question"}
+      </Button>
+      {error && (
+        <p className="text-xs text-muted-foreground" role="status">
+          Natural voice unavailable. Tap replay to try again.
+        </p>
       )}
-      {isSpeaking ? "Stop question audio" : "Replay question"}
-    </Button>
+    </div>
   );
 }
