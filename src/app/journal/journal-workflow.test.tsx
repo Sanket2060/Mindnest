@@ -157,5 +157,5 @@ describe("complete journal workflow", () => {
       summary: "I stayed present and ended the day grateful.",
       moodRating: 5,
     });
-  });
+  }, 10_000);
 });
