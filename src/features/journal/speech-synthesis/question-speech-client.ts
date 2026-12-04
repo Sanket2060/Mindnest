@@ -14,17 +14,24 @@ function remember(key: string, request: Promise<Blob>) {
 export async function fetchQuestionSpeech(
   text: string,
   signal?: AbortSignal,
+  sourceUrl?: string,
 ) {
-  const cacheKey = text.trim();
+  const normalizedText = text.trim();
+  const cacheKey = sourceUrl || normalizedText;
   const cached = audioCache.get(cacheKey);
   if (cached) return cached;
 
-  const request = fetch(QUESTION_SPEECH_ROUTE, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: cacheKey }),
-    signal,
-  })
+  const request = fetch(
+    sourceUrl || QUESTION_SPEECH_ROUTE,
+    sourceUrl
+      ? { method: "GET", signal }
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: normalizedText }),
+          signal,
+        },
+  )
     .then(async (response) => {
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as {

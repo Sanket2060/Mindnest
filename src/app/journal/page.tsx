@@ -54,6 +54,9 @@ function JournalPage() {
     ? `${snapshot.journal.id}:${snapshot.currentQuestion.number}`
     : "no-active-question";
   const questionText = snapshot?.currentQuestion?.questionText ?? "";
+  const questionVoiceUrl = snapshot?.currentQuestion
+    ? `/api/journals/${encodeURIComponent(snapshot.journal.id)}/questions/${snapshot.currentQuestion.number}/voice`
+    : undefined;
   const {
     isSupported: isQuestionSpeechSupported,
     isLoading: isQuestionSpeechLoading,
@@ -64,6 +67,7 @@ function JournalPage() {
   } = useQuestionSpeech({
     questionText,
     questionKey,
+    sourceUrl: questionVoiceUrl,
     enabled: snapshot?.stage === "answering" && !isSubmittingAnswer,
   });
   const {

@@ -60,6 +60,7 @@ describe("useQuestionSpeech", () => {
     expect(provider.prepare).toHaveBeenCalledOnce();
     expect(provider.prepare).toHaveBeenCalledWith(
       "How are you feeling today?",
+      undefined,
     );
     expect(provider.speak).not.toHaveBeenCalled();
     expect(result.current.isSpeaking).toBe(false);

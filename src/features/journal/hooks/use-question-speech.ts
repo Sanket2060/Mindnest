@@ -11,6 +11,7 @@ import type {
 type UseQuestionSpeechOptions = {
   questionText: string;
   questionKey: string;
+  sourceUrl?: string;
   enabled?: boolean;
   providerFactory?: QuestionSpeechProviderFactory;
 };
@@ -18,6 +19,7 @@ type UseQuestionSpeechOptions = {
 export function useQuestionSpeech({
   questionText,
   questionKey,
+  sourceUrl,
   enabled = true,
   providerFactory = createJournalQuestionSpeechProvider,
 }: UseQuestionSpeechOptions) {
@@ -60,8 +62,8 @@ export function useQuestionSpeech({
       return;
     }
     setSpeechError(null);
-    await providerRef.current.speak(questionText);
-  }, [enabled, questionText]);
+    await providerRef.current.speak(questionText, sourceUrl);
+  }, [enabled, questionText, sourceUrl]);
 
   useEffect(() => {
     const preparedQuestionKey = `${questionKey}:${questionText}`;
@@ -76,11 +78,11 @@ export function useQuestionSpeech({
 
     const timeoutId = window.setTimeout(() => {
       preparedQuestionRef.current = preparedQuestionKey;
-      void providerRef.current?.prepare(questionText);
+      void providerRef.current?.prepare(questionText, sourceUrl);
     }, 150);
 
     return () => window.clearTimeout(timeoutId);
-  }, [enabled, isSupported, questionKey, questionText]);
+  }, [enabled, isSupported, questionKey, questionText, sourceUrl]);
 
   useEffect(() => {
     return () => stop();

@@ -12,8 +12,8 @@ export type QuestionSpeechProviderCallbacks = {
 
 export interface QuestionSpeechProvider {
   readonly isSupported: boolean;
-  prepare(text: string): Promise<void>;
-  speak(text: string): Promise<void>;
+  prepare(text: string, sourceUrl?: string): Promise<void>;
+  speak(text: string, sourceUrl?: string): Promise<void>;
   stop(): void;
   dispose(): void;
 }

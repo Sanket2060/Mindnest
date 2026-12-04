@@ -42,6 +42,7 @@ describe("GroqOrpheusQuestionSpeechProvider", () => {
     expect(fetchSpeech).toHaveBeenCalledWith(
       "How are you feeling today?",
       expect.any(AbortSignal),
+      undefined,
     );
     expect(audio.play).toHaveBeenCalledOnce();
     expect(callbacks.onStatusChange).toHaveBeenCalledWith("loading");

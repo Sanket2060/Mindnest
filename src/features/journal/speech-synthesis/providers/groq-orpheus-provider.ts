@@ -10,7 +10,11 @@ type AudioLike = Pick<
 >;
 
 type GroqOrpheusProviderDependencies = {
-  fetchSpeech?: (text: string, signal?: AbortSignal) => Promise<Blob>;
+  fetchSpeech?: (
+    text: string,
+    signal?: AbortSignal,
+    sourceUrl?: string,
+  ) => Promise<Blob>;
   createAudio?: (url: string) => AudioLike;
   createObjectUrl?: (blob: Blob) => string;
   revokeObjectUrl?: (url: string) => void;
@@ -27,6 +31,7 @@ export class GroqOrpheusQuestionSpeechProvider
   private audio: AudioLike | null = null;
   private audioUrl: string | null = null;
   private preparedText: string | null = null;
+  private preparedSourceUrl: string | null = null;
   private request: AbortController | null = null;
   private generation = 0;
 
@@ -45,11 +50,15 @@ export class GroqOrpheusQuestionSpeechProvider
     )();
   }
 
-  async prepare(text: string) {
+  async prepare(text: string, sourceUrl?: string) {
     const normalizedText = text.trim();
     if (!normalizedText || !this.isSupported) return;
 
-    if (this.audio && this.preparedText === normalizedText) {
+    if (
+      this.audio &&
+      this.preparedText === normalizedText &&
+      this.preparedSourceUrl === (sourceUrl ?? null)
+    ) {
       this.callbacks.onStatusChange("ready");
       return;
     }
@@ -64,7 +73,7 @@ export class GroqOrpheusQuestionSpeechProvider
     try {
       const blob = await (
         this.dependencies.fetchSpeech ?? fetchQuestionSpeech
-      )(normalizedText, controller.signal);
+      )(normalizedText, controller.signal, sourceUrl);
       if (generation !== this.generation) return;
 
       const url = (
@@ -76,6 +85,7 @@ export class GroqOrpheusQuestionSpeechProvider
       this.audio = audio;
       this.audioUrl = url;
       this.preparedText = normalizedText;
+      this.preparedSourceUrl = sourceUrl ?? null;
       audio.onended = () => this.finish(audio);
       audio.onerror = () => {
         if (this.audio !== audio) return;
@@ -99,12 +109,16 @@ export class GroqOrpheusQuestionSpeechProvider
     }
   }
 
-  async speak(text: string) {
+  async speak(text: string, sourceUrl?: string) {
     const normalizedText = text.trim();
     if (!normalizedText || !this.isSupported) return;
 
-    if (!this.audio || this.preparedText !== normalizedText) {
-      await this.prepare(normalizedText);
+    if (
+      !this.audio ||
+      this.preparedText !== normalizedText ||
+      this.preparedSourceUrl !== (sourceUrl ?? null)
+    ) {
+      await this.prepare(normalizedText, sourceUrl);
       return;
     }
 
@@ -165,6 +179,7 @@ export class GroqOrpheusQuestionSpeechProvider
       this.audioUrl = null;
     }
     this.preparedText = null;
+    this.preparedSourceUrl = null;
   }
 }
 

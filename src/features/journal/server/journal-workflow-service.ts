@@ -11,6 +11,7 @@ import {
 } from "./journal-service";
 import { JournalAiService } from "./journal-ai-service";
 import { JournalRepository } from "./journal-repository";
+import { prepareJournalQuestionVoice } from "./question-voice/journal-question-voice";
 
 export class JournalWorkflowConflictError extends Error {
   constructor(message: string) {
@@ -91,12 +92,13 @@ async function ensureGeneratedQuestion(
   }
 
   const questionText = await JournalAiService.generateFollowUpQuestion(context);
-
-  return JournalRepository.addQuestionIfMissing(
+  const question = await JournalRepository.addQuestionIfMissing(
     journalId,
     questionNumber,
     questionText,
   );
+  await prepareJournalQuestionVoice(journalId, question.questionText);
+  return question;
 }
 
 async function ensureClosingQuestion(journalId: string) {
