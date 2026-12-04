@@ -12,8 +12,11 @@ function setupProvider(isSupported = true) {
   let callbacks!: QuestionSpeechProviderCallbacks;
   const provider = {
     isSupported,
-    speak: vi.fn(async () => {
+    prepare: vi.fn(async () => {
       callbacks.onStatusChange("loading");
+      callbacks.onStatusChange("ready");
+    }),
+    speak: vi.fn(async () => {
       callbacks.onStatusChange("speaking");
     }),
     stop: vi.fn(() => callbacks.onStatusChange("idle")),
@@ -34,7 +37,7 @@ describe("useQuestionSpeech", () => {
     vi.restoreAllMocks();
   });
 
-  it("attempts to speak each new question once", async () => {
+  it("prepares each new question without autoplaying it", async () => {
     const { factory, provider } = setupProvider();
     const { result, rerender } = renderHook(
       ({ questionKey, questionText }) =>
@@ -54,16 +57,19 @@ describe("useQuestionSpeech", () => {
     await act(async () => vi.runAllTimersAsync());
 
     expect(result.current.isSupported).toBe(true);
-    expect(provider.speak).toHaveBeenCalledOnce();
-    expect(provider.speak).toHaveBeenCalledWith("How are you feeling today?");
-    expect(result.current.isSpeaking).toBe(true);
+    expect(provider.prepare).toHaveBeenCalledOnce();
+    expect(provider.prepare).toHaveBeenCalledWith(
+      "How are you feeling today?",
+    );
+    expect(provider.speak).not.toHaveBeenCalled();
+    expect(result.current.isSpeaking).toBe(false);
 
     rerender({
       questionKey: "journal-1:1",
       questionText: "How are you feeling today?",
     });
     await act(async () => vi.runAllTimersAsync());
-    expect(provider.speak).toHaveBeenCalledOnce();
+    expect(provider.prepare).toHaveBeenCalledOnce();
   });
 
   it("stops the previous question before speaking a new one", async () => {
@@ -92,7 +98,7 @@ describe("useQuestionSpeech", () => {
     await act(async () => vi.runAllTimersAsync());
 
     expect(provider.stop.mock.calls.length).toBeGreaterThan(stopCount);
-    expect(provider.speak).toHaveBeenCalledTimes(2);
+    expect(provider.prepare).toHaveBeenCalledTimes(2);
   });
 
   it("supports replay and stopping playback", async () => {
@@ -107,7 +113,7 @@ describe("useQuestionSpeech", () => {
     await act(async () => vi.runAllTimersAsync());
 
     await act(async () => result.current.replay());
-    expect(provider.speak).toHaveBeenCalledTimes(2);
+    expect(provider.speak).toHaveBeenCalledOnce();
 
     act(() => result.current.stop());
     expect(result.current.isSpeaking).toBe(false);
@@ -130,7 +136,7 @@ describe("useQuestionSpeech", () => {
 
     await act(async () => result.current.replay());
     expect(result.current.speechError).toBeNull();
-    expect(provider.speak).toHaveBeenCalledTimes(2);
+    expect(provider.speak).toHaveBeenCalledOnce();
   });
 
   it("gracefully reports unsupported browsers", async () => {
@@ -145,6 +151,7 @@ describe("useQuestionSpeech", () => {
     await act(async () => vi.runAllTimersAsync());
 
     expect(result.current.isSupported).toBe(false);
+    expect(provider.prepare).not.toHaveBeenCalled();
     expect(provider.speak).not.toHaveBeenCalled();
   });
 });

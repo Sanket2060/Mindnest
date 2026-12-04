@@ -26,6 +26,7 @@ export class GroqOrpheusQuestionSpeechProvider
 {
   private audio: AudioLike | null = null;
   private audioUrl: string | null = null;
+  private preparedText: string | null = null;
   private request: AbortController | null = null;
   private generation = 0;
 
@@ -44,11 +45,17 @@ export class GroqOrpheusQuestionSpeechProvider
     )();
   }
 
-  async speak(text: string) {
+  async prepare(text: string) {
     const normalizedText = text.trim();
     if (!normalizedText || !this.isSupported) return;
 
+    if (this.audio && this.preparedText === normalizedText) {
+      this.callbacks.onStatusChange("ready");
+      return;
+    }
+
     this.stop();
+    this.releaseAudio();
     const generation = ++this.generation;
     const controller = new AbortController();
     this.request = controller;
@@ -68,7 +75,8 @@ export class GroqOrpheusQuestionSpeechProvider
       );
       this.audio = audio;
       this.audioUrl = url;
-      audio.onended = () => this.finish(audio, "idle");
+      this.preparedText = normalizedText;
+      audio.onended = () => this.finish(audio);
       audio.onerror = () => {
         if (this.audio !== audio) return;
         this.releaseAudio();
@@ -77,9 +85,7 @@ export class GroqOrpheusQuestionSpeechProvider
         );
       };
 
-      await audio.play();
-      if (generation !== this.generation) return;
-      this.callbacks.onStatusChange("speaking");
+      this.callbacks.onStatusChange("ready");
     } catch (error) {
       if (generation !== this.generation || isAbortError(error)) return;
       this.releaseAudio();
@@ -93,7 +99,46 @@ export class GroqOrpheusQuestionSpeechProvider
     }
   }
 
+  async speak(text: string) {
+    const normalizedText = text.trim();
+    if (!normalizedText || !this.isSupported) return;
+
+    if (!this.audio || this.preparedText !== normalizedText) {
+      await this.prepare(normalizedText);
+      return;
+    }
+
+    const audio = this.audio;
+    try {
+      // Invoke play before yielding so the browser can associate it with the
+      // user's click and allow audio playback.
+      const playback = audio.play();
+      this.callbacks.onStatusChange("speaking");
+      await playback;
+    } catch (error) {
+      if (this.audio !== audio) return;
+      this.callbacks.onError(
+        error instanceof DOMException && error.name === "NotAllowedError"
+          ? "Tap Play question to start the voice."
+          : "The natural question voice could not be played. Please try again.",
+      );
+    }
+  }
+
   stop() {
+    this.generation += 1;
+    this.request?.abort();
+    this.request = null;
+    if (this.audio) {
+      this.audio.pause();
+      this.audio.currentTime = 0;
+      this.callbacks.onStatusChange("ready");
+    } else {
+      this.callbacks.onStatusChange("idle");
+    }
+  }
+
+  dispose() {
     this.generation += 1;
     this.request?.abort();
     this.request = null;
@@ -101,14 +146,10 @@ export class GroqOrpheusQuestionSpeechProvider
     this.callbacks.onStatusChange("idle");
   }
 
-  dispose() {
-    this.stop();
-  }
-
-  private finish(audio: AudioLike, status: "idle") {
+  private finish(audio: AudioLike) {
     if (this.audio !== audio) return;
-    this.releaseAudio();
-    this.callbacks.onStatusChange(status);
+    audio.currentTime = 0;
+    this.callbacks.onStatusChange("ready");
   }
 
   private releaseAudio() {
@@ -123,6 +164,7 @@ export class GroqOrpheusQuestionSpeechProvider
       (this.dependencies.revokeObjectUrl ?? URL.revokeObjectURL)(this.audioUrl);
       this.audioUrl = null;
     }
+    this.preparedText = null;
   }
 }
 

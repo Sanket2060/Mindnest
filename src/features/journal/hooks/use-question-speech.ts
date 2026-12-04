@@ -25,7 +25,7 @@ export function useQuestionSpeech({
   const [isSupported, setIsSupported] = useState(false);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const providerRef = useRef<QuestionSpeechProvider | null>(null);
-  const spokenQuestionRef = useRef<string | null>(null);
+  const preparedQuestionRef = useRef<string | null>(null);
   const generationRef = useRef(0);
 
   useEffect(() => {
@@ -64,23 +64,23 @@ export function useQuestionSpeech({
   }, [enabled, questionText]);
 
   useEffect(() => {
-    const spokenQuestionKey = `${questionKey}:${questionText}`;
+    const preparedQuestionKey = `${questionKey}:${questionText}`;
     if (
       !enabled ||
       !isSupported ||
       !questionText.trim() ||
-      spokenQuestionRef.current === spokenQuestionKey
+      preparedQuestionRef.current === preparedQuestionKey
     ) {
       return;
     }
 
     const timeoutId = window.setTimeout(() => {
-      spokenQuestionRef.current = spokenQuestionKey;
-      void speak();
+      preparedQuestionRef.current = preparedQuestionKey;
+      void providerRef.current?.prepare(questionText);
     }, 150);
 
     return () => window.clearTimeout(timeoutId);
-  }, [enabled, isSupported, questionKey, questionText, speak]);
+  }, [enabled, isSupported, questionKey, questionText]);
 
   useEffect(() => {
     return () => stop();

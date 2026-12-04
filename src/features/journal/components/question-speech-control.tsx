@@ -30,6 +30,7 @@ export function QuestionSpeechControl({
         size="sm"
         className="gap-2 text-muted-foreground hover:text-foreground"
         aria-pressed={isSpeaking || isLoading}
+        disabled={isLoading}
         onClick={isSpeaking || isLoading ? onStop : onReplay}
       >
         {isLoading ? (
@@ -43,7 +44,7 @@ export function QuestionSpeechControl({
           ? "Preparing natural voice…"
           : isSpeaking
             ? "Stop question audio"
-            : "Replay question"}
+            : "Play question"}
       </Button>
       {error && (
         <p className="text-xs text-muted-foreground" role="alert">

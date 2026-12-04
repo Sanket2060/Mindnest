@@ -29,8 +29,13 @@ function setup() {
 }
 
 describe("GroqOrpheusQuestionSpeechProvider", () => {
-  it("loads and plays natural question audio", async () => {
+  it("prepares audio without autoplay and plays it on demand", async () => {
     const { audio, callbacks, fetchSpeech, provider } = setup();
+
+    await provider.prepare("How are you feeling today?");
+
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(callbacks.onStatusChange).toHaveBeenLastCalledWith("ready");
 
     await provider.speak("How are you feeling today?");
 
@@ -45,23 +50,28 @@ describe("GroqOrpheusQuestionSpeechProvider", () => {
 
   it("stops playback and releases the object URL", async () => {
     const { audio, callbacks, provider, revokeObjectUrl } = setup();
+    await provider.prepare("Question?");
     await provider.speak("Question?");
 
     provider.stop();
 
     expect(audio.pause).toHaveBeenCalledOnce();
     expect(audio.currentTime).toBe(0);
+    expect(revokeObjectUrl).not.toHaveBeenCalled();
+    expect(callbacks.onStatusChange).toHaveBeenLastCalledWith("ready");
+
+    provider.dispose();
     expect(revokeObjectUrl).toHaveBeenCalledWith("blob:question");
-    expect(callbacks.onStatusChange).toHaveBeenLastCalledWith("idle");
   });
 
   it("returns to idle when playback ends", async () => {
     const { audio, callbacks, provider } = setup();
+    await provider.prepare("Question?");
     await provider.speak("Question?");
 
     audio.onended?.();
 
-    expect(callbacks.onStatusChange).toHaveBeenLastCalledWith("idle");
+    expect(callbacks.onStatusChange).toHaveBeenLastCalledWith("ready");
   });
 
   it("reports request and playback errors", async () => {
@@ -73,7 +83,7 @@ describe("GroqOrpheusQuestionSpeechProvider", () => {
       isSupported: () => true,
     });
 
-    await failingProvider.speak("Question?");
+    await failingProvider.prepare("Question?");
 
     expect(callbacks.onError).toHaveBeenCalledWith("Rate limit reached.");
     provider.dispose();

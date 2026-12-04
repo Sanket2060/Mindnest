@@ -1,6 +1,7 @@
 export type QuestionSpeechStatus =
   | "idle"
   | "loading"
+  | "ready"
   | "speaking"
   | "error";
 
@@ -11,6 +12,7 @@ export type QuestionSpeechProviderCallbacks = {
 
 export interface QuestionSpeechProvider {
   readonly isSupported: boolean;
+  prepare(text: string): Promise<void>;
   speak(text: string): Promise<void>;
   stop(): void;
   dispose(): void;
