@@ -28,3 +28,28 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Journal question voices
+
+Journal question audio is generated through the configured speech provider and
+stored in a **private Vercel Blob store**. PostgreSQL stores only cache metadata
+and Blob locations.
+
+Required server configuration:
+
+- `GROQ_API_KEY` for the current Groq Orpheus generator.
+- `GROQ_TTS_VOICE` optionally selects an Orpheus voice (defaults to `autumn`).
+- `GROQ_TTS_MODEL` optionally replaces the default Orpheus model.
+- A private Vercel Blob store connected to the project. Local development uses
+  `BLOB_READ_WRITE_TOKEN`; Vercel deployments can use the connected store's
+  OIDC configuration.
+
+After pulling the voice-cache schema, run:
+
+```bash
+pnpm db:migrate
+```
+
+The daily journal cron prepares shared audio for Q1, Q2, and fixed Q5. Adaptive
+Q3 and Q4 audio is generated once after each personalized question is saved and
+is stored under a journal-specific private scope.

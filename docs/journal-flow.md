@@ -70,6 +70,22 @@ The `/journal` page still needs to be connected to these HTTP endpoints. Spoken 
 - The selector is idempotent and chooses two active questions randomly from two different fixed categories.
 - Question categories are constrained by a PostgreSQL enum: `positive`, `challenge`, `reflection`, and `gratitude`.
 - A run fails without creating an incomplete selection when fewer than two active categories are available.
+- After selecting the questions, the cron ensures that Q1, Q2, and the fixed Q5
+  have reusable voice assets in private Vercel Blob storage. Voice preparation
+  is non-fatal so a temporary speech-provider failure does not prevent journaling.
+
+## Question voice storage
+
+- Shared Q1/Q2 bank questions and fixed Q5 use a content-addressed global cache.
+- Personalized Q3/Q4 use a journal-specific private cache because their wording
+  may reflect a person's answers.
+- PostgreSQL stores the provider, model, voice, format, text hash, scope, and Blob
+  location; it does not store audio bytes.
+- The browser reads audio through an authorized journal route and never receives
+  direct access to the private Blob store.
+- A missing asset is generated on demand and then reused across refreshes and
+  replays. Changing the provider, model, voice, format, or question text produces
+  a new cache identity.
 
 ## Starting or resuming a journal
 

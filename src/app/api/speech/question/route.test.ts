@@ -62,7 +62,7 @@ describe("POST /api/speech/question", () => {
       "hannah",
     );
 
-    const invalidResponse = await POST(request("x".repeat(201)));
+    const invalidResponse = await POST(request("x".repeat(501)));
     expect(invalidResponse.status).toBe(400);
     expect(fetchMock).toHaveBeenCalledOnce();
   });
@@ -76,7 +76,7 @@ describe("POST /api/speech/question", () => {
       Response.json({ error: "provider details" }, { status: 500 }),
     );
     const response = await POST(request());
-    expect(response.status).toBe(502);
+    expect(response.status).toBe(503);
     await expect(response.json()).resolves.toEqual({
       error: "The natural question voice is unavailable right now.",
     });
