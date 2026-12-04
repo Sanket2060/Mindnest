@@ -14,6 +14,15 @@ function errorResponse(message: string, status: number) {
   return Response.json({ error: message }, { status });
 }
 
+function getGroqErrorCode(payload: unknown) {
+  if (!payload || typeof payload !== "object" || !("error" in payload)) {
+    return null;
+  }
+  const error = payload.error;
+  if (!error || typeof error !== "object" || !("code" in error)) return null;
+  return typeof error.code === "string" ? error.code : null;
+}
+
 function selectedVoice() {
   const configuredVoice = process.env.GROQ_TTS_VOICE?.toLowerCase();
   return configuredVoice && GROQ_TTS_VOICES.has(configuredVoice)
@@ -63,6 +72,13 @@ export async function POST(request: Request) {
     });
 
     if (!response.ok) {
+      const payload: unknown = await response.json().catch(() => null);
+      if (getGroqErrorCode(payload) === "model_terms_required") {
+        return errorResponse(
+          "Natural voice needs one-time activation in the Groq console.",
+          503,
+        );
+      }
       console.error("Groq question speech failed:", response.status);
       return errorResponse(
         "The natural question voice is unavailable right now.",

@@ -81,4 +81,25 @@ describe("POST /api/speech/question", () => {
       error: "The natural question voice is unavailable right now.",
     });
   });
+
+  it("explains when Orpheus model terms still need activation", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json(
+        {
+          error: {
+            code: "model_terms_required",
+            message: "accept terms at a private console URL",
+          },
+        },
+        { status: 400 },
+      ),
+    );
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toEqual({
+      error: "Natural voice needs one-time activation in the Groq console.",
+    });
+  });
 });
