@@ -4,7 +4,13 @@ import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 
+import { readAuthEnvironment } from "./auth-env";
+
+const authEnvironment = readAuthEnvironment();
+
 export const authOptions = {
+  baseURL: authEnvironment.betterAuthUrl,
+  secret: authEnvironment.betterAuthSecret,
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,
@@ -15,8 +21,11 @@ export const authOptions = {
   },
   socialProviders: {
     google: {
-      clientId: process.env.GOOGLE_CLIENT_ID!,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      clientId: authEnvironment.googleClientId,
+      clientSecret: authEnvironment.googleClientSecret,
+      disableDefaultScope: true,
+      scope: ["openid", "email", "profile"],
+      includeGrantedScopes: false,
     },
   },
   advanced: {

@@ -1,11 +1,19 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/db", () => ({ db: {} }));
 
 let authOptions: typeof import("./auth").authOptions;
 
 beforeAll(async () => {
+  vi.stubEnv("GOOGLE_CLIENT_ID", "google-client-id");
+  vi.stubEnv("GOOGLE_CLIENT_SECRET", "google-client-secret");
+  vi.stubEnv("BETTER_AUTH_SECRET", "a".repeat(32));
+  vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
   ({ authOptions } = await import("./auth"));
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("Better Auth configuration", () => {
@@ -16,5 +24,14 @@ describe("Better Auth configuration", () => {
 
   it("generates UUIDs compatible with the existing users table", () => {
     expect(authOptions.advanced.database.generateId).toBe("uuid");
+  });
+
+  it("uses the configured application origin and only basic identity scopes", () => {
+    expect(authOptions.baseURL).toBe("http://localhost:3000");
+    expect(authOptions.socialProviders.google).toMatchObject({
+      disableDefaultScope: true,
+      includeGrantedScopes: false,
+      scope: ["openid", "email", "profile"],
+    });
   });
 });
