@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, renderHook } from "@testing-library/react";
+import { act, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuestionSpeech } from "@/features/journal/hooks/use-question-speech";
 import type {
@@ -29,12 +29,55 @@ function setupProvider(isSupported = true) {
   return { callbacks: () => callbacks, factory, provider };
 }
 
+function setUserActivation(hasBeenActive: boolean) {
+  Object.defineProperty(navigator, "userActivation", {
+    configurable: true,
+    value: { hasBeenActive },
+  });
+}
+
 describe("useQuestionSpeech", () => {
   beforeEach(() => vi.useFakeTimers());
 
   afterEach(() => {
+    Reflect.deleteProperty(navigator, "userActivation");
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it("automatically plays a prepared question after browser activation", async () => {
+    setUserActivation(true);
+    const { factory, provider } = setupProvider();
+    renderHook(() =>
+      useQuestionSpeech({
+        questionKey: "journal-1:1",
+        questionText: "How are you feeling?",
+        providerFactory: factory,
+      }),
+    );
+
+    await act(async () => vi.runAllTimersAsync());
+
+    expect(provider.prepare).toHaveBeenCalledOnce();
+    expect(provider.speak).toHaveBeenCalledOnce();
+  });
+
+  it("plays on the first interaction when a restored page has no activation", async () => {
+    setUserActivation(false);
+    const { factory, provider } = setupProvider();
+    renderHook(() =>
+      useQuestionSpeech({
+        questionKey: "journal-1:1",
+        questionText: "How are you feeling?",
+        providerFactory: factory,
+      }),
+    );
+    await act(async () => vi.runAllTimersAsync());
+    expect(provider.speak).not.toHaveBeenCalled();
+
+    await act(async () => fireEvent.pointerDown(document.body));
+
+    expect(provider.speak).toHaveBeenCalledOnce();
   });
 
   it("prepares each new question without autoplaying it", async () => {

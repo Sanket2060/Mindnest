@@ -25,6 +25,7 @@ export function QuestionSpeechControl({
   return (
     <div className="mt-3 flex flex-col items-center">
       <Button
+        data-question-speech-control
         type="button"
         variant="ghost"
         size="sm"

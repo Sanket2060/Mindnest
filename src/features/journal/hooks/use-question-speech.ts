@@ -28,6 +28,7 @@ export function useQuestionSpeech({
   const [speechError, setSpeechError] = useState<string | null>(null);
   const providerRef = useRef<QuestionSpeechProvider | null>(null);
   const preparedQuestionRef = useRef<string | null>(null);
+  const autoPlayedQuestionRef = useRef<string | null>(null);
   const generationRef = useRef(0);
 
   useEffect(() => {
@@ -83,6 +84,49 @@ export function useQuestionSpeech({
 
     return () => window.clearTimeout(timeoutId);
   }, [enabled, isSupported, questionKey, questionText, sourceUrl]);
+
+  useEffect(() => {
+    const autoPlayKey = `${questionKey}:${questionText}`;
+    if (
+      !enabled ||
+      status !== "ready" ||
+      !questionText.trim() ||
+      autoPlayedQuestionRef.current === autoPlayKey
+    ) {
+      return;
+    }
+
+    const playPreparedQuestion = () => {
+      if (autoPlayedQuestionRef.current === autoPlayKey) return;
+      autoPlayedQuestionRef.current = autoPlayKey;
+      void speak();
+    };
+    const hasBrowserActivation =
+      typeof navigator !== "undefined" &&
+      navigator.userActivation?.hasBeenActive;
+
+    if (hasBrowserActivation) {
+      playPreparedQuestion();
+      return;
+    }
+
+    const playAfterInteraction = (event: Event) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest("[data-question-speech-control]")
+      ) {
+        return;
+      }
+      playPreparedQuestion();
+    };
+    window.addEventListener("pointerdown", playAfterInteraction, true);
+    window.addEventListener("keydown", playAfterInteraction, true);
+    return () => {
+      window.removeEventListener("pointerdown", playAfterInteraction, true);
+      window.removeEventListener("keydown", playAfterInteraction, true);
+    };
+  }, [enabled, questionKey, questionText, speak, status]);
 
   useEffect(() => {
     return () => stop();
