@@ -50,7 +50,7 @@ export async function POST(request: Request) {
   const file = input.get("file");
   const model = input.get("model");
   const language = input.get("language") ?? "auto";
-  const prompt = input.get("prompt");
+  const prompt = input.get("prompt") ?? "";
 
   if (!(file instanceof File) || file.size === 0) {
     return errorResponse("Choose a non-empty audio file.", 400);

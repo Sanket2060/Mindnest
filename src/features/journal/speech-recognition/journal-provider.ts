@@ -1,7 +1,4 @@
-import {
-  DEFAULT_GROQ_PROMPT,
-  isGroqTranscriptionModel,
-} from "@/features/journal/speech-recognition/groq/constants";
+import { isGroqTranscriptionModel } from "@/features/journal/speech-recognition/groq/constants";
 import { createGroqWhisperProvider } from "@/features/journal/speech-recognition/providers/groq-whisper-provider";
 import type { SpeechRecognitionProviderFactory } from "@/features/journal/speech-recognition/provider-types";
 
@@ -15,5 +12,5 @@ export const createJournalSpeechProvider: SpeechRecognitionProviderFactory =
   createGroqWhisperProvider({
     model: JOURNAL_SPEECH_MODEL,
     language: "auto",
-    prompt: DEFAULT_GROQ_PROMPT,
+    prompt: "",
   });

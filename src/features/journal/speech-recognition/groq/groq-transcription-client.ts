@@ -27,7 +27,7 @@ export async function transcribeWithGroq(
   body.append("file", audio, recordingFileName(audio.type));
   body.append("model", options.model);
   body.append("language", options.language);
-  body.append("prompt", options.prompt);
+  if (options.prompt.trim()) body.append("prompt", options.prompt.trim());
 
   const response = await fetch(GROQ_TRANSCRIPTION_ROUTE, {
     method: "POST",
