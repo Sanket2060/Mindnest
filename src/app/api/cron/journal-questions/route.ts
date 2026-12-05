@@ -4,6 +4,8 @@ import {
   selectTodayJournalQuestions,
 } from "@/features/journal/server/daily-question-service";
 import { journalApiError } from "@/features/journal/server/journal-api-response";
+import { FINAL_JOURNAL_QUESTION } from "@/features/journal/constants";
+import { prepareSharedQuestionVoices } from "@/features/journal/server/question-voice/journal-question-voice";
 
 export const runtime = "nodejs"; //this endpoint will run on nodejs runtime
 export const dynamic = "force-dynamic"; //this endpoint will recalculate the value everytime the user hits the endpoint, so it should be dynamic
@@ -39,6 +41,10 @@ export async function GET(request: Request) {
 
   try {
     const result = await selectTodayJournalQuestions();
+    await prepareSharedQuestionVoices([
+      ...result.questions.map(({ question }) => question),
+      FINAL_JOURNAL_QUESTION,
+    ]);
     return Response.json(result);
   } catch (error) {
     if (error instanceof InsufficientJournalQuestionsError) {

@@ -1,57 +1,94 @@
 // @vitest-environment jsdom
 
-import { act, renderHook } from "@testing-library/react";
+import { act, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuestionSpeech } from "@/features/journal/hooks/use-question-speech";
+import type {
+  QuestionSpeechProviderCallbacks,
+  QuestionSpeechProviderFactory,
+} from "@/features/journal/speech-synthesis/provider-types";
 
-class FakeSpeechSynthesisUtterance {
-  text: string;
-  lang = "";
-  rate = 1;
-  pitch = 1;
-  onend: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-
-  constructor(text: string) {
-    this.text = text;
-  }
+function setupProvider(isSupported = true) {
+  let callbacks!: QuestionSpeechProviderCallbacks;
+  const provider = {
+    isSupported,
+    prepare: vi.fn(async () => {
+      callbacks.onStatusChange("loading");
+      callbacks.onStatusChange("ready");
+    }),
+    speak: vi.fn(async () => {
+      callbacks.onStatusChange("speaking");
+    }),
+    stop: vi.fn(() => callbacks.onStatusChange("idle")),
+    dispose: vi.fn(),
+  };
+  const factory: QuestionSpeechProviderFactory = (nextCallbacks) => {
+    callbacks = nextCallbacks;
+    return provider;
+  };
+  return { callbacks: () => callbacks, factory, provider };
 }
 
-const speak = vi.fn();
-const cancel = vi.fn();
-
-function installSpeechSynthesis() {
-  vi.stubGlobal("SpeechSynthesisUtterance", FakeSpeechSynthesisUtterance);
-  vi.stubGlobal("speechSynthesis", {
-    speak,
-    cancel,
-    pause: vi.fn(),
-    resume: vi.fn(),
-    getVoices: vi.fn(() => []),
-    pending: false,
-    speaking: false,
-    paused: false,
-    onvoiceschanged: null,
+function setUserActivation(hasBeenActive: boolean) {
+  Object.defineProperty(navigator, "userActivation", {
+    configurable: true,
+    value: { hasBeenActive },
   });
 }
 
 describe("useQuestionSpeech", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    speak.mockClear();
-    cancel.mockClear();
-    installSpeechSynthesis();
-  });
+  beforeEach(() => vi.useFakeTimers());
 
   afterEach(() => {
+    Reflect.deleteProperty(navigator, "userActivation");
     vi.useRealTimers();
-    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
-  it("attempts to speak each new question once", () => {
+  it("automatically plays a prepared question after browser activation", async () => {
+    setUserActivation(true);
+    const { factory, provider } = setupProvider();
+    renderHook(() =>
+      useQuestionSpeech({
+        questionKey: "journal-1:1",
+        questionText: "How are you feeling?",
+        providerFactory: factory,
+      }),
+    );
+
+    await act(async () => vi.runAllTimersAsync());
+
+    expect(provider.prepare).toHaveBeenCalledOnce();
+    expect(provider.speak).toHaveBeenCalledOnce();
+  });
+
+  it("plays on the first interaction when a restored page has no activation", async () => {
+    setUserActivation(false);
+    const { factory, provider } = setupProvider();
+    renderHook(() =>
+      useQuestionSpeech({
+        questionKey: "journal-1:1",
+        questionText: "How are you feeling?",
+        providerFactory: factory,
+      }),
+    );
+    await act(async () => vi.runAllTimersAsync());
+    expect(provider.speak).not.toHaveBeenCalled();
+
+    await act(async () => fireEvent.pointerDown(document.body));
+
+    expect(provider.speak).toHaveBeenCalledOnce();
+  });
+
+  it("prepares each new question without autoplaying it", async () => {
+    const { factory, provider } = setupProvider();
     const { result, rerender } = renderHook(
       ({ questionKey, questionText }) =>
-        useQuestionSpeech({ questionKey, questionText }),
+        useQuestionSpeech({
+          questionKey,
+          questionText,
+          providerFactory: factory,
+        }),
       {
         initialProps: {
           questionKey: "journal-1:1",
@@ -60,28 +97,34 @@ describe("useQuestionSpeech", () => {
       },
     );
 
-    act(() => vi.runAllTimers());
+    await act(async () => vi.runAllTimersAsync());
 
     expect(result.current.isSupported).toBe(true);
-    expect(speak).toHaveBeenCalledOnce();
-    expect(speak.mock.calls[0][0]).toMatchObject({
-      text: "How are you feeling today?",
-      lang: "en-US",
-      rate: 0.95,
-    });
+    expect(provider.prepare).toHaveBeenCalledOnce();
+    expect(provider.prepare).toHaveBeenCalledWith(
+      "How are you feeling today?",
+      undefined,
+    );
+    expect(provider.speak).not.toHaveBeenCalled();
+    expect(result.current.isSpeaking).toBe(false);
 
     rerender({
       questionKey: "journal-1:1",
       questionText: "How are you feeling today?",
     });
-    act(() => vi.runAllTimers());
-    expect(speak).toHaveBeenCalledOnce();
+    await act(async () => vi.runAllTimersAsync());
+    expect(provider.prepare).toHaveBeenCalledOnce();
   });
 
-  it("stops the previous question before speaking a new one", () => {
+  it("stops the previous question before speaking a new one", async () => {
+    const { factory, provider } = setupProvider();
     const { rerender } = renderHook(
       ({ questionKey, questionText }) =>
-        useQuestionSpeech({ questionKey, questionText }),
+        useQuestionSpeech({
+          questionKey,
+          questionText,
+          providerFactory: factory,
+        }),
       {
         initialProps: {
           questionKey: "journal-1:1",
@@ -89,64 +132,70 @@ describe("useQuestionSpeech", () => {
         },
       },
     );
-    act(() => vi.runAllTimers());
-    const cancellationCount = cancel.mock.calls.length;
+    await act(async () => vi.runAllTimersAsync());
+    const stopCount = provider.stop.mock.calls.length;
 
     rerender({
       questionKey: "journal-1:2",
       questionText: "Question two?",
     });
-    act(() => vi.runAllTimers());
+    await act(async () => vi.runAllTimersAsync());
 
-    expect(cancel.mock.calls.length).toBeGreaterThan(cancellationCount);
-    expect(speak).toHaveBeenCalledTimes(2);
-    expect(speak.mock.calls[1][0]).toMatchObject({ text: "Question two?" });
+    expect(provider.stop.mock.calls.length).toBeGreaterThan(stopCount);
+    expect(provider.prepare).toHaveBeenCalledTimes(2);
   });
 
-  it("supports replay and stopping playback", () => {
+  it("supports replay and stopping playback", async () => {
+    const { factory, provider } = setupProvider();
     const { result } = renderHook(() =>
       useQuestionSpeech({
         questionKey: "journal-1:1",
         questionText: "How are you feeling?",
+        providerFactory: factory,
       }),
     );
-    act(() => vi.runAllTimers());
+    await act(async () => vi.runAllTimersAsync());
 
-    act(() => result.current.replay());
-    expect(speak).toHaveBeenCalledTimes(2);
-    expect(result.current.isSpeaking).toBe(true);
+    await act(async () => result.current.replay());
+    expect(provider.speak).toHaveBeenCalledOnce();
 
     act(() => result.current.stop());
     expect(result.current.isSpeaking).toBe(false);
-    expect(cancel).toHaveBeenCalled();
+    expect(provider.stop).toHaveBeenCalled();
   });
 
-  it("returns to idle when the utterance finishes", () => {
+  it("reports provider errors and allows retry", async () => {
+    const { callbacks, factory, provider } = setupProvider();
     const { result } = renderHook(() =>
       useQuestionSpeech({
         questionKey: "journal-1:1",
         questionText: "How are you feeling?",
+        providerFactory: factory,
       }),
     );
-    act(() => vi.runAllTimers());
-    const utterance = speak.mock.calls[0][0] as FakeSpeechSynthesisUtterance;
+    await act(async () => vi.runAllTimersAsync());
 
-    act(() => utterance.onend?.());
+    act(() => callbacks().onError("Natural voice unavailable."));
+    expect(result.current.speechError).toBe("Natural voice unavailable.");
 
-    expect(result.current.isSpeaking).toBe(false);
+    await act(async () => result.current.replay());
+    expect(result.current.speechError).toBeNull();
+    expect(provider.speak).toHaveBeenCalledOnce();
   });
 
-  it("gracefully reports unsupported browsers", () => {
-    vi.unstubAllGlobals();
-
+  it("gracefully reports unsupported browsers", async () => {
+    const { factory, provider } = setupProvider(false);
     const { result } = renderHook(() =>
       useQuestionSpeech({
         questionKey: "journal-1:1",
         questionText: "How are you feeling?",
+        providerFactory: factory,
       }),
     );
+    await act(async () => vi.runAllTimersAsync());
 
     expect(result.current.isSupported).toBe(false);
-    expect(speak).not.toHaveBeenCalled();
+    expect(provider.prepare).not.toHaveBeenCalled();
+    expect(provider.speak).not.toHaveBeenCalled();
   });
 });

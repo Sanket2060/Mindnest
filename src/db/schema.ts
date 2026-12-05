@@ -157,6 +157,41 @@ export const dailyJournalQuestions = pgTable(
   ],
 );
 
+export const journalQuestionVoiceAssets = pgTable(
+  "journal_question_voice_assets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    scope: text("scope", { enum: ["shared", "journal"] }).notNull(),
+    scopeId: text("scope_id").notNull(),
+    textHash: text("text_hash").notNull(),
+    provider: text("provider").notNull(),
+    model: text("model").notNull(),
+    voice: text("voice").notNull(),
+    format: text("format").notNull(),
+    contentType: text("content_type").notNull(),
+    blobUrl: text("blob_url").notNull(),
+    blobPathname: text("blob_pathname").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("journal_question_voice_assets_cache_idx").on(
+      table.scope,
+      table.scopeId,
+      table.textHash,
+      table.provider,
+      table.model,
+      table.voice,
+      table.format,
+    ),
+  ],
+);
+
 export type Journal = typeof journals.$inferSelect;
 export type NewJournal = typeof journals.$inferInsert;
 export type JournalAnswer = typeof journalAnswers.$inferSelect;
@@ -167,3 +202,7 @@ export type JournalQuestionCategory =
   (typeof journalQuestionCategoryEnum.enumValues)[number];
 export type DailyJournalQuestion = typeof dailyJournalQuestions.$inferSelect;
 export type NewDailyJournalQuestion = typeof dailyJournalQuestions.$inferInsert;
+export type JournalQuestionVoiceAsset =
+  typeof journalQuestionVoiceAssets.$inferSelect;
+export type NewJournalQuestionVoiceAsset =
+  typeof journalQuestionVoiceAssets.$inferInsert;

@@ -18,6 +18,18 @@ vi.mock("@/features/journal/hooks/use-journal-session", () => ({
   useJournalSession: vi.fn(),
 }));
 
+vi.mock(
+  "@/features/journal/speech-recognition/journal-provider",
+  async () => {
+    const webSpeech = await vi.importActual<
+      typeof import("@/features/journal/speech-recognition/providers/web-speech-provider")
+    >(
+      "@/features/journal/speech-recognition/providers/web-speech-provider",
+    );
+    return { createJournalSpeechProvider: webSpeech.createWebSpeechProvider };
+  },
+);
+
 const answeringSnapshot: JournalWorkflowSnapshot = {
   stage: "answering",
   journal: {

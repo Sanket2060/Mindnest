@@ -4,6 +4,7 @@ import {
   selectTodayJournalQuestions,
 } from "@/features/journal/server/daily-question-service";
 import { GET } from "./route";
+import { prepareSharedQuestionVoices } from "@/features/journal/server/question-voice/journal-question-voice";
 
 vi.mock("@/features/journal/server/daily-question-service", () => ({
   InsufficientJournalQuestionsError: class InsufficientJournalQuestionsError extends Error {
@@ -13,6 +14,11 @@ vi.mock("@/features/journal/server/daily-question-service", () => ({
   },
   selectTodayJournalQuestions: vi.fn(),
 }));
+
+vi.mock(
+  "@/features/journal/server/question-voice/journal-question-voice",
+  () => ({ prepareSharedQuestionVoices: vi.fn() }),
+);
 
 function createRequest(authorization?: string) {
   return new Request("http://localhost/api/cron/journal-questions", {
@@ -28,6 +34,11 @@ describe("GET /api/cron/journal-questions", () => {
       created: true,
       questions: [],
     });
+    vi.mocked(prepareSharedQuestionVoices).mockResolvedValue({
+      prepared: 0,
+      failed: 0,
+      skipped: true,
+    });
   });
 
   afterEach(() => {
@@ -40,6 +51,7 @@ describe("GET /api/cron/journal-questions", () => {
 
     expect(response.status).toBe(200);
     expect(selectTodayJournalQuestions).toHaveBeenCalledOnce();
+    expect(prepareSharedQuestionVoices).toHaveBeenCalledOnce();
   });
 
   it("returns the standard 401 error for an unauthorized request", async () => {

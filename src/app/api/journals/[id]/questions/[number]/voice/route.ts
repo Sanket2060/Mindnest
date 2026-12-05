@@ -1,0 +1,60 @@
+import { isJournalQuestionNumber } from "@/features/journal/constants";
+import { TEMPORARY_CURRENT_USER_ID } from "@/features/journal/constants";
+import { JournalRepository } from "@/features/journal/server/journal-repository";
+import { createQuestionVoiceService } from "@/features/journal/server/question-voice/default-question-voice-service";
+import { QuestionVoiceGenerationError } from "@/features/journal/server/question-voice/groq-question-voice-generator";
+import { questionVoiceScope } from "@/features/journal/server/question-voice/journal-question-voice";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function errorResponse(message: string, status: number) {
+  return Response.json({ error: message }, { status });
+}
+
+export async function GET(
+  _request: Request,
+  {
+    params,
+  }: { params: Promise<{ id: string; number: string }> },
+) {
+  const { id, number: numberValue } = await params;
+  const number = Number(numberValue);
+  if (!isJournalQuestionNumber(number)) {
+    return errorResponse("Journal question not found.", 404);
+  }
+
+  const journal = await JournalRepository.findByIdForUser(
+    id,
+    TEMPORARY_CURRENT_USER_ID,
+  );
+  if (!journal) return errorResponse("Journal not found.", 404);
+
+  const question = await JournalRepository.getAnswer(id, number);
+  if (!question) return errorResponse("Journal question not found.", 404);
+
+  try {
+    const voice = await createQuestionVoiceService().read(
+      question.questionText,
+      questionVoiceScope(id, number),
+    );
+    if (!voice) {
+      return errorResponse("The question voice is unavailable right now.", 503);
+    }
+
+    return new Response(voice.stream, {
+      headers: {
+        "Content-Type": voice.contentType,
+        "Cache-Control": "private, max-age=86400",
+        ETag: voice.etag,
+      },
+    });
+  } catch (error) {
+    if (error instanceof QuestionVoiceGenerationError) {
+      const status = error.code === "rate_limited" ? 429 : 503;
+      return errorResponse(error.message, status);
+    }
+    console.error("Failed to load journal question voice:", error);
+    return errorResponse("The question voice is unavailable right now.", 503);
+  }
+}

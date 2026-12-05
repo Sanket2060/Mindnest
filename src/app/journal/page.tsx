@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { ArrowRight, Mic, MicOff } from "lucide-react";
+import { ArrowRight, LoaderCircle, Mic, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JournalAnswerError } from "@/features/journal/components/journal-answer-error";
 import { JournalCompleted } from "@/features/journal/components/journal-completed";
@@ -20,6 +20,15 @@ import { QuestionSpeechControl } from "@/features/journal/components/question-sp
 import { useQuestionSpeech } from "@/features/journal/hooks/use-question-speech";
 import { useJournalSession } from "@/features/journal/hooks/use-journal-session";
 import { useSpeechRecognition } from "@/features/journal/hooks/use-speech-recognition";
+
+function formatRecordingDuration(durationMs: number) {
+  const totalSeconds = Math.floor(durationMs / 1_000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes.toString().padStart(2, "0")}:${seconds
+    .toString()
+    .padStart(2, "0")}`;
+}
 
 function JournalPage() {
   const {
@@ -45,22 +54,32 @@ function JournalPage() {
     ? `${snapshot.journal.id}:${snapshot.currentQuestion.number}`
     : "no-active-question";
   const questionText = snapshot?.currentQuestion?.questionText ?? "";
+  const questionVoiceUrl = snapshot?.currentQuestion
+    ? `/api/journals/${encodeURIComponent(snapshot.journal.id)}/questions/${snapshot.currentQuestion.number}/voice`
+    : undefined;
   const {
     isSupported: isQuestionSpeechSupported,
+    isLoading: isQuestionSpeechLoading,
     isSpeaking: isQuestionSpeaking,
+    speechError: questionSpeechError,
     replay: replayQuestion,
     stop: stopQuestionSpeech,
   } = useQuestionSpeech({
     questionText,
     questionKey,
+    sourceUrl: questionVoiceUrl,
     enabled: snapshot?.stage === "answering" && !isSubmittingAnswer,
   });
   const {
     isSupported: isSpeechSupported,
     isListening,
+    isTranscribing,
+    recordingDurationMs,
+    audioLevels,
     interimTranscript,
     speechError,
     stop: stopListening,
+    cancel: cancelListening,
     toggle: toggleListening,
     updateTranscript,
   } = useSpeechRecognition({
@@ -91,6 +110,7 @@ function JournalPage() {
   };
 
   const handleSubmitAnswer = () => {
+    if (isListening || isTranscribing) return;
     const answerText = entry.trim();
     if (!answerText) {
       setEntryError("Write or speak a reflection before continuing.");
@@ -121,7 +141,7 @@ function JournalPage() {
   }, [isListening, stopQuestionSpeech, toggleListening]);
 
   const handleReplayQuestion = () => {
-    stopListening();
+    cancelListening();
     replayQuestion();
   };
 
@@ -129,7 +149,8 @@ function JournalPage() {
     if (
       snapshot?.stage !== "answering" ||
       !snapshot.currentQuestion ||
-      isSubmittingAnswer
+      isSubmittingAnswer ||
+      isTranscribing
     ) {
       return;
     }
@@ -172,7 +193,13 @@ function JournalPage() {
     window.addEventListener("keydown", handleGlobalJournalShortcut);
     return () =>
       window.removeEventListener("keydown", handleGlobalJournalShortcut);
-  }, [entry, handleToggleListening, isSubmittingAnswer, snapshot]);
+  }, [
+    entry,
+    handleToggleListening,
+    isSubmittingAnswer,
+    isTranscribing,
+    snapshot,
+  ]);
 
   const handleEntryKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Escape" && isListening) {
@@ -217,7 +244,9 @@ function JournalPage() {
             </p>
             <QuestionSpeechControl
               isSupported={isQuestionSpeechSupported}
+              isLoading={isQuestionSpeechLoading}
               isSpeaking={isQuestionSpeaking}
+              error={questionSpeechError}
               onReplay={handleReplayQuestion}
               onStop={stopQuestionSpeech}
             />
@@ -226,7 +255,7 @@ function JournalPage() {
           <form
             id="journal-question-form"
             className="min-h-0 overflow-y-auto rounded-xl border bg-card p-4 sm:p-5"
-            aria-busy={isSubmittingAnswer}
+            aria-busy={isSubmittingAnswer || isTranscribing}
             onSubmit={(event) => {
               event.preventDefault();
               handleSubmitAnswer();
@@ -253,12 +282,18 @@ function JournalPage() {
                     stopListening();
                   }
                 }}
-                disabled={isSubmittingAnswer}
+                disabled={isSubmittingAnswer || isTranscribing}
                 aria-pressed={isListening}
                 aria-controls="journal-entry"
                 aria-describedby="microphone-help"
                 aria-keyshortcuts="Enter Space Escape"
-                aria-label={isListening ? "Stop recording" : "Start recording"}
+                aria-label={
+                  isTranscribing
+                    ? "Transcribing recording"
+                    : isListening
+                      ? "Stop recording"
+                      : "Start recording"
+                }
                 className={`relative flex size-16 items-center justify-center rounded-full border transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card sm:size-20 ${
                   isListening
                     ? "border-primary bg-primary text-primary-foreground"
@@ -268,7 +303,9 @@ function JournalPage() {
                 {isListening && (
                   <span className="absolute inset-[-9px] rounded-full border border-primary/25" />
                 )}
-                {isListening ? (
+                {isTranscribing ? (
+                  <LoaderCircle className="size-6 animate-spin sm:size-7" />
+                ) : isListening ? (
                   <MicOff className="size-6 sm:size-7" />
                 ) : (
                   <Mic className="size-6 sm:size-7" />
@@ -280,21 +317,42 @@ function JournalPage() {
                 aria-label="Microphone status"
               >
                 <p className="mt-3 text-sm font-medium">
-                  {isListening
-                    ? "Listening… tap to stop"
+                  {isTranscribing
+                    ? "Transcribing your reflection…"
+                    : isListening
+                      ? `Recording… ${formatRecordingDuration(recordingDurationMs)}`
                     : isSpeechSupported
-                      ? "Tap to start speaking"
+                      ? "Tap to start recording"
                       : "Voice input unavailable"}
                 </p>
                 <p
                   id="microphone-help"
                   className="mt-1 text-xs text-muted-foreground"
                 >
-                  {isListening && interimTranscript
+                  {isTranscribing
+                    ? "You can keep editing while the final words are added."
+                    : isListening && interimTranscript
                     ? `Hearing: ${interimTranscript}`
-                    : "Press Space outside a text field, or focus this button and use Enter. Press Escape to stop."}
+                    : isListening
+                      ? "Audio is recorded locally until you stop."
+                      : "After you stop, the recording is sent securely to Groq for transcription."}
                 </p>
               </div>
+              {isListening && (
+                <div
+                  className="mt-3 flex h-10 w-full max-w-sm items-center gap-1 rounded-md bg-muted/60 px-3"
+                  aria-label="Live microphone level"
+                  role="img"
+                >
+                  {audioLevels.map((level, index) => (
+                    <span
+                      key={index}
+                      className="min-h-1 flex-1 rounded-full bg-primary/75 transition-[height] duration-75"
+                      style={{ height: `${Math.max(10, level * 100)}%` }}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="my-4 h-px bg-border" />
@@ -351,7 +409,7 @@ function JournalPage() {
                   variant="ghost"
                   size="sm"
                   disabled={isSubmittingAnswer}
-                  onClick={() => setEntry("")}
+                  onClick={() => updateTranscript("")}
                 >
                   Clear
                 </Button>
@@ -372,7 +430,12 @@ function JournalPage() {
                 type="submit"
                 size="lg"
                 className="min-w-36 gap-2"
-                disabled={!entry.trim() || isSubmittingAnswer}
+                disabled={
+                  !entry.trim() ||
+                  isSubmittingAnswer ||
+                  isListening ||
+                  isTranscribing
+                }
                 aria-keyshortcuts="Control+Enter Meta+Enter"
               >
                 {isSubmittingAnswer ? "Saving…" : "Continue"}
