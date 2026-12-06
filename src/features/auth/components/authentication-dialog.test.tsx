@@ -55,4 +55,31 @@ describe("AuthenticationDialog", () => {
     expect(onOpenChangeAction).toHaveBeenCalled();
     expect(onOpenChangeAction.mock.calls[0]?.[0]).toBe(false);
   });
+
+  it("does not start Google sign-in when account saving is unavailable", async () => {
+    const user = userEvent.setup();
+    render(
+      <AuthenticationDialog
+        open
+        onOpenChangeAction={vi.fn()}
+        callbackURL="/journal?save=pending"
+        errorCallbackURL="/journal?auth=failed"
+        signInEnabled={false}
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Your journal is still a guest draft",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Continue with Google" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Account saving coming soon" }),
+    );
+    expect(mocks.signInSocial).not.toHaveBeenCalled();
+  });
 });

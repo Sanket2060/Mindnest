@@ -5,7 +5,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { ArrowRight, LoaderCircle, Mic, MicOff } from "lucide-react";
@@ -63,7 +62,6 @@ function JournalPage() {
   const [entryError, setEntryError] = useState<string | null>(null);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [authDialogError, setAuthDialogError] = useState<string | null>(null);
-  const autoSaveAttemptedRef = useRef(false);
   const isRegisteredUser = Boolean(
     authSession?.user &&
     !(authSession.user as typeof authSession.user & { isAnonymous?: boolean })
@@ -305,26 +303,6 @@ function JournalPage() {
       }),
     [clearPendingSaveState, retryCompletion],
   );
-
-  useEffect(() => {
-    if (snapshot?.stage !== "review") return;
-
-    const pendingSave = readPendingJournalSave(snapshot.journal.id);
-    const searchParams = new URLSearchParams(window.location.search);
-
-    if (
-      searchParams.get("save") !== "pending" ||
-      isSessionPending ||
-      !isRegisteredUser ||
-      !pendingSave ||
-      autoSaveAttemptedRef.current
-    ) {
-      return;
-    }
-
-    autoSaveAttemptedRef.current = true;
-    void saveCompletedJournal(pendingSave.input).catch(() => undefined);
-  }, [isRegisteredUser, isSessionPending, saveCompletedJournal, snapshot]);
 
   return (
     <JournalShell
@@ -590,6 +568,7 @@ function JournalPage() {
         callbackURL="/journal?save=pending"
         errorCallbackURL="/journal?auth=failed"
         errorMessage={authDialogError ?? oauthReturnError}
+        signInEnabled={false}
       />
     </JournalShell>
   );

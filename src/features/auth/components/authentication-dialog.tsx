@@ -12,6 +12,7 @@ type AuthenticationDialogProps = {
   callbackURL: string;
   errorCallbackURL: string;
   errorMessage?: string | null;
+  signInEnabled?: boolean;
 };
 
 export function AuthenticationDialog({
@@ -20,6 +21,7 @@ export function AuthenticationDialog({
   callbackURL,
   errorCallbackURL,
   errorMessage = null,
+  signInEnabled = true,
 }: AuthenticationDialogProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChangeAction}>
@@ -42,26 +44,37 @@ export function AuthenticationDialog({
             </Dialog.Close>
 
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-              One last step
+              {signInEnabled ? "One last step" : "Guest journal"}
             </p>
             <Dialog.Title className="mt-2 text-xl font-semibold tracking-tight">
-              Sign in to save your journal
+              {signInEnabled
+                ? "Sign in to save your journal"
+                : "Your journal is still a guest draft"}
             </Dialog.Title>
             <Dialog.Description className="mt-2 text-sm leading-6 text-muted-foreground">
-              Your answers are still here. Continue with Google to keep this
-              journal with your account.
+              {signInEnabled
+                ? "Your answers are still here. Continue with Google to keep this journal with your account."
+                : "Your answers and review edits are still here. Securely moving this journal to a Google account is not available yet, so signing in from this screen is temporarily disabled."}
             </Dialog.Description>
 
             <div className="mt-6">
-              <GoogleSignInButton
-                callbackURL={callbackURL}
-                errorCallbackURL={errorCallbackURL}
-                initialError={errorMessage}
-              />
+              {signInEnabled ? (
+                <GoogleSignInButton
+                  callbackURL={callbackURL}
+                  errorCallbackURL={errorCallbackURL}
+                  initialError={errorMessage}
+                />
+              ) : (
+                <Button type="button" className="w-full" disabled>
+                  Account saving coming soon
+                </Button>
+              )}
             </div>
 
             <p className="mt-1 text-center text-[11px] leading-5 text-muted-foreground">
-              You can close this window and keep editing before trying again.
+              {signInEnabled
+                ? "You can close this window and keep editing before trying again."
+                : "Close this window to keep editing your guest draft."}
             </p>
           </Dialog.Popup>
         </Dialog.Viewport>

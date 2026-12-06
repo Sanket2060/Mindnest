@@ -168,13 +168,43 @@ All journal API errors use one shape:
 - `JOURNAL_CONFLICT`
 - `DAILY_QUESTIONS_UNAVAILABLE`
 - `UNAUTHORIZED`
+- `RATE_LIMITED`
 - `CRON_NOT_CONFIGURED`
 - `INTERNAL_ERROR`
 
-## Temporary user and authentication boundary
+## Authentication and ownership boundary
 
-The journal routes currently use the server-side constant `TEMPORARY_CURRENT_USER_ID`, whose value is `00000000-0000-0000-0000-000000000000`. The client does not choose or send this ID.
+Journal user IDs come only from Better Auth sessions validated on the server. The
+client never chooses or sends an ownership user ID. Anonymous and registered
+sessions may start journals, submit answers, request owned question audio, and
+use speech transcription. Permanent completion requires a registered account.
 
-This is temporary development behavior. When authentication is added, each route must obtain the user ID from the verified server session and pass it to the existing services. The services and repository already scope journal reads and writes by `userId`; they must never trust a user ID supplied in the request body or URL.
+Services and repositories continue to scope journal reads and writes by both
+`journalId` and the validated session `userId`. A journal ID supplied in a URL
+does not grant access to another user's journal. There is currently no journal
+history API; any future history endpoint must require a registered session and
+query only that session user's journals.
 
-The temporary database user must exist while this development boundary is active. The constant should be removed once every journal route is protected by authenticated session lookup.
+## Rate limiting and deployment limitation
+
+Anonymous sign-in and resource-intensive journal operations are rate limited.
+The protected operations include adaptive answer processing, Groq
+transcription, question speech generation, and question-voice generation.
+Rate-limit responses use HTTP `429` and include a `Retry-After` header.
+
+The current counters are stored in application-process memory. This provides
+useful burst protection for local development and a small Hobby deployment, but
+it is **not a global or durable limit on Vercel serverless infrastructure**:
+
+- each running instance has its own counters;
+- counters reset during cold starts, deployments, or instance recycling; and
+- requests distributed across multiple instances may exceed the configured
+  per-instance limit.
+
+Do not treat the current limiter as a strict security, billing, or provider-cost
+boundary. Before higher traffic or multi-instance production use, move Better
+Auth rate limiting to database, secondary, or custom atomic storage and replace
+the journal limiter with a shared atomic store such as managed Redis or a
+database-backed counter. See the
+[Better Auth rate-limit documentation](https://better-auth.com/docs/concepts/rate-limit)
+for supported shared-storage options.

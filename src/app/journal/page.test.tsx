@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import JournalPage from "@/app/journal/page";
@@ -351,7 +351,7 @@ describe("JournalPage start and resume states", () => {
     ).toBeInTheDocument();
   });
 
-  it("asks a guest to sign in before completing the journal", async () => {
+  it("preserves a guest draft without offering an unsafe sign-in", async () => {
     const user = userEvent.setup();
     authMocks.useSession.mockReturnValue({ data: null, isPending: false });
     mockSession({
@@ -370,11 +370,16 @@ describe("JournalPage start and resume states", () => {
     await user.click(screen.getByRole("button", { name: "Save journal" }));
 
     expect(
-      screen.getByRole("heading", { name: "Sign in to save your journal" }),
+      screen.getByRole("heading", {
+        name: "Your journal is still a guest draft",
+      }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Continue with Google" }),
-    ).toBeInTheDocument();
+      screen.getByRole("button", { name: "Account saving coming soon" }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: "Continue with Google" }),
+    ).not.toBeInTheDocument();
     expect(completeJournal).not.toHaveBeenCalled();
     expect(
       window.sessionStorage.getItem("serenity:pending-journal-save"),
@@ -384,7 +389,7 @@ describe("JournalPage start and resume states", () => {
     ).toBeNull();
   });
 
-  it("finishes a pending save after Google returns an authenticated session", async () => {
+  it("does not complete a guest journal after Google returns a registered session", async () => {
     const reviewSnapshot: JournalWorkflowSnapshot = {
       ...answeringSnapshot,
       stage: "review",
@@ -406,19 +411,11 @@ describe("JournalPage start and resume states", () => {
 
     render(<JournalPage />);
 
-    await waitFor(() =>
-      expect(completeJournal).toHaveBeenCalledWith({
-        summary: "My preserved edit.",
-        moodRating: 5,
-      }),
-    );
-    await waitFor(() =>
-      expect(
-        window.sessionStorage.getItem("serenity:pending-journal-save"),
-      ).toBeNull(),
-    );
-    expect(window.location.pathname).toBe("/journal");
-    expect(window.location.search).toBe("");
+    expect(completeJournal).not.toHaveBeenCalled();
+    expect(
+      window.sessionStorage.getItem("serenity:pending-journal-save"),
+    ).toContain("My preserved edit.");
+    expect(window.location.search).toBe("?save=pending");
   });
 
   it("recognizes a resumed completed snapshot", () => {
