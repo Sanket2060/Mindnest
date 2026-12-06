@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { LoginCard } from "@/features/auth/components/login-card";
-import { auth } from "@/features/auth/server/auth";
+import { getAuthSessionState } from "@/features/auth/server/session";
 
 export const metadata: Metadata = {
   title: "Sign in | Serenity",
@@ -29,9 +29,9 @@ function getOAuthErrorMessage(error: string | string[] | undefined) {
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const sessionState = await getAuthSessionState(await headers());
 
-  if (session) {
+  if (sessionState.kind === "registered") {
     redirect("/journal");
   }
 
@@ -47,7 +47,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         aria-hidden="true"
         className="absolute left-[8%] top-[12%] size-32 rounded-full border border-primary/10 sm:size-48"
       />
-      <LoginCard initialError={getOAuthErrorMessage(params.error)} />
+      <LoginCard
+        initialError={getOAuthErrorMessage(params.error)}
+        hasGuestJournal={sessionState.kind === "anonymous"}
+      />
     </main>
   );
 }

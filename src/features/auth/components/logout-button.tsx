@@ -55,7 +55,7 @@ export function LogoutButton() {
     );
   }
 
-  if (!session) return null;
+  if (!session || session.user.isAnonymous !== false) return null;
 
   return (
     <div className="relative">

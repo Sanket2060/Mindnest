@@ -28,7 +28,10 @@ describe("LogoutButton", () => {
   beforeEach(() => {
     mocks.signOut.mockReset();
     mocks.useSession.mockReturnValue({
-      data: { user: { id: "user-id" }, session: { id: "session-id" } },
+      data: {
+        user: { id: "user-id", isAnonymous: false },
+        session: { id: "session-id" },
+      },
       isPending: false,
     });
     mocks.replace.mockReset();
@@ -78,6 +81,22 @@ describe("LogoutButton", () => {
 
   it("does not show a sign-out action without an authenticated session", () => {
     mocks.useSession.mockReturnValue({ data: null, isPending: false });
+
+    render(<LogoutButton />);
+
+    expect(
+      screen.queryByRole("button", { name: "Sign out" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not show a registered-account logout action for an anonymous session", () => {
+    mocks.useSession.mockReturnValue({
+      data: {
+        user: { id: "anonymous-user", isAnonymous: true },
+        session: { id: "anonymous-session" },
+      },
+      isPending: false,
+    });
 
     render(<LogoutButton />);
 

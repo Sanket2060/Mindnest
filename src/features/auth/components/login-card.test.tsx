@@ -43,6 +43,25 @@ describe("LoginCard", () => {
     );
   });
 
+  it("protects an active guest journal from session replacement", () => {
+    render(<LoginCard hasGuestJournal />);
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Your guest journal is still active",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Continue with Google" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Account saving coming soon" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("link", { name: "Return to your journal" }),
+    ).toHaveAttribute("href", "/journal");
+  });
+
   it("prevents duplicate requests while Google sign-in is pending", () => {
     mocks.signInSocial.mockReturnValue(new Promise(() => undefined));
     render(<LoginCard />);

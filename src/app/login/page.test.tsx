@@ -6,14 +6,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import LoginPage from "./page";
 
 const mocks = vi.hoisted(() => ({
-  getSession: vi.fn(),
+  getAuthSessionState: vi.fn(),
   redirect: vi.fn((path: string) => {
     throw new Error(`REDIRECT:${path}`);
   }),
 }));
 
-vi.mock("@/features/auth/server/auth", () => ({
-  auth: { api: { getSession: mocks.getSession } },
+vi.mock("@/features/auth/server/session", () => ({
+  getAuthSessionState: mocks.getAuthSessionState,
 }));
 
 vi.mock("next/headers", () => ({
@@ -26,12 +26,12 @@ vi.mock("next/navigation", () => ({
 
 describe("LoginPage", () => {
   beforeEach(() => {
-    mocks.getSession.mockReset();
+    mocks.getAuthSessionState.mockReset();
     mocks.redirect.mockClear();
   });
 
   it("renders Google-only login for a signed-out visitor", async () => {
-    mocks.getSession.mockResolvedValue(null);
+    mocks.getAuthSessionState.mockResolvedValue({ kind: "unauthenticated" });
 
     render(await LoginPage({ searchParams: Promise.resolve({}) }));
 
@@ -48,9 +48,12 @@ describe("LoginPage", () => {
   });
 
   it("redirects an authenticated user to the journal", async () => {
-    mocks.getSession.mockResolvedValue({
-      session: { id: "session-id" },
-      user: { id: "user-id" },
+    mocks.getAuthSessionState.mockResolvedValue({
+      kind: "registered",
+      session: {
+        session: { id: "session-id" },
+        user: { id: "user-id", isAnonymous: false },
+      },
     });
 
     await expect(
@@ -59,8 +62,33 @@ describe("LoginPage", () => {
     expect(mocks.redirect).toHaveBeenCalledWith("/journal");
   });
 
+  it("keeps an anonymous user on the login page without replacing their session", async () => {
+    mocks.getAuthSessionState.mockResolvedValue({
+      kind: "anonymous",
+      session: {
+        session: { id: "anonymous-session" },
+        user: { id: "anonymous-user", isAnonymous: true },
+      },
+    });
+
+    render(await LoginPage({ searchParams: Promise.resolve({}) }));
+
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("heading", {
+        name: "Your guest journal is still active",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Continue with Google" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Return to your journal" }),
+    ).toHaveAttribute("href", "/journal");
+  });
+
   it("shows a friendly OAuth cancellation message", async () => {
-    mocks.getSession.mockResolvedValue(null);
+    mocks.getAuthSessionState.mockResolvedValue({ kind: "unauthenticated" });
 
     render(
       await LoginPage({
