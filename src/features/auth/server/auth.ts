@@ -20,6 +20,16 @@ export const authOptions = {
   emailAndPassword: {
     enabled: false,
   },
+  rateLimit: {
+    enabled: true,
+    storage: "memory",
+    customRules: {
+      "/sign-in/anonymous": {
+        window: 60,
+        max: 5,
+      },
+    },
+  },
   socialProviders: {
     google: {
       clientId: authEnvironment.googleClientId,

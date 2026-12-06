@@ -3,6 +3,7 @@ import {
   SessionRequiredError,
 } from "@/features/auth/server/session";
 import { JournalNotFoundError } from "@/features/journal/server/journal-service";
+import { consumeJournalRateLimit } from "@/features/journal/server/journal-rate-limit";
 import {
   JournalWorkflowConflictError,
   submitJournalAnswer,
@@ -16,6 +17,27 @@ export async function POST(
 ) {
   try {
     const session = await requireAuthSession(request.headers);
+    const rateLimit = consumeJournalRateLimit({
+      userId: session.user.id,
+      isAnonymous: session.user.isAnonymous,
+      operation: "adaptive-answer",
+    });
+    if (!rateLimit.allowed) {
+      return Response.json(
+        {
+          error: {
+            code: "RATE_LIMITED",
+            message: "Please wait before submitting another reflection.",
+          },
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": rateLimit.retryAfterSeconds.toString(),
+          },
+        },
+      );
+    }
     const { id } = await params;
     const body = await request.json();
     const validation = submitJournalAnswerSchema.safeParse(body);

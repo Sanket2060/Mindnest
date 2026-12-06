@@ -46,4 +46,14 @@ describe("Better Auth configuration", () => {
       disableDeleteAnonymousUser: true,
     });
   });
+
+  it("rate limits anonymous account creation", () => {
+    expect(authOptions.rateLimit).toMatchObject({
+      enabled: true,
+      storage: "memory",
+      customRules: {
+        "/sign-in/anonymous": { window: 60, max: 5 },
+      },
+    });
+  });
 });

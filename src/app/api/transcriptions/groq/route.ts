@@ -32,6 +32,26 @@ function getGroqError(payload: unknown) {
 }
 
 export async function POST(request: Request) {
+  let session: Awaited<ReturnType<typeof requireAuthSession>>;
+  try {
+    session = await requireAuthSession(request.headers);
+  } catch (error) {
+    if (error instanceof SessionRequiredError) {
+      return errorResponse(error.message, error.status);
+    }
+    return errorResponse("The journal session could not be verified.", 503);
+  }
+
+  const limited = journalRateLimitResponse(
+    consumeJournalRateLimit({
+      userId: session.user.id,
+      isAnonymous: session.user.isAnonymous,
+      operation: "transcription",
+    }),
+    "Please wait before transcribing another recording.",
+  );
+  if (limited) return limited;
+
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
     return errorResponse(
@@ -121,3 +141,11 @@ export async function POST(request: Request) {
     return errorResponse("The Groq transcription service is unavailable.", 502);
   }
 }
+import {
+  requireAuthSession,
+  SessionRequiredError,
+} from "@/features/auth/server/session";
+import {
+  consumeJournalRateLimit,
+  journalRateLimitResponse,
+} from "@/features/journal/server/journal-rate-limit";

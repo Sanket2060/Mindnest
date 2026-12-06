@@ -1,5 +1,32 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  requireAuthSession,
+  SessionRequiredError,
+} from "@/features/auth/server/session";
+import { consumeJournalRateLimit } from "@/features/journal/server/journal-rate-limit";
 import { POST } from "./route";
+
+vi.mock("@/features/auth/server/session", () => ({
+  SessionRequiredError: class SessionRequiredError extends Error {
+    readonly status = 401;
+
+    constructor() {
+      super("A valid session is required.");
+    }
+  },
+  requireAuthSession: vi.fn(),
+}));
+
+vi.mock(
+  "@/features/journal/server/journal-rate-limit",
+  async (importOriginal) => {
+    const original =
+      await importOriginal<
+        typeof import("@/features/journal/server/journal-rate-limit")
+      >();
+    return { ...original, consumeJournalRateLimit: vi.fn() };
+  },
+);
 
 const originalApiKey = process.env.GROQ_API_KEY;
 const originalVoice = process.env.GROQ_TTS_VOICE;
@@ -16,6 +43,10 @@ describe("POST /api/speech/question", () => {
   beforeEach(() => {
     process.env.GROQ_API_KEY = "server-secret";
     delete process.env.GROQ_TTS_VOICE;
+    vi.mocked(requireAuthSession).mockResolvedValue({
+      user: { id: "anonymous-user", isAnonymous: true },
+    } as Awaited<ReturnType<typeof requireAuthSession>>);
+    vi.mocked(consumeJournalRateLimit).mockReturnValue({ allowed: true });
   });
 
   afterEach(() => {
@@ -101,5 +132,29 @@ describe("POST /api/speech/question", () => {
     await expect(response.json()).resolves.toEqual({
       error: "Natural voice needs one-time activation in the Groq console.",
     });
+  });
+
+  it("requires a validated journal session", async () => {
+    vi.mocked(requireAuthSession).mockRejectedValue(new SessionRequiredError());
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rate limits question audio generation", async () => {
+    vi.mocked(consumeJournalRateLimit).mockReturnValue({
+      allowed: false,
+      retryAfterSeconds: 15,
+    });
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("15");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

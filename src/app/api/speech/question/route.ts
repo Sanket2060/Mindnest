@@ -10,6 +10,26 @@ function errorResponse(message: string, status: number) {
 }
 
 export async function POST(request: Request) {
+  let session: Awaited<ReturnType<typeof requireAuthSession>>;
+  try {
+    session = await requireAuthSession(request.headers);
+  } catch (error) {
+    if (error instanceof SessionRequiredError) {
+      return errorResponse(error.message, error.status);
+    }
+    return errorResponse("The journal session could not be verified.", 503);
+  }
+
+  const limited = journalRateLimitResponse(
+    consumeJournalRateLimit({
+      userId: session.user.id,
+      isAnonymous: session.user.isAnonymous,
+      operation: "question-speech",
+    }),
+    "Please wait before generating more question audio.",
+  );
+  if (limited) return limited;
+
   let payload: unknown;
   try {
     payload = await request.json();
@@ -57,3 +77,11 @@ export async function POST(request: Request) {
     );
   }
 }
+import {
+  requireAuthSession,
+  SessionRequiredError,
+} from "@/features/auth/server/session";
+import {
+  consumeJournalRateLimit,
+  journalRateLimitResponse,
+} from "@/features/journal/server/journal-rate-limit";

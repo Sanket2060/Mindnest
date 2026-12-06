@@ -5,6 +5,7 @@ import {
 } from "@/features/auth/server/session";
 import type { JournalWorkflowSnapshot } from "@/features/journal/types";
 import { JournalNotFoundError } from "@/features/journal/server/journal-service";
+import { consumeJournalRateLimit } from "@/features/journal/server/journal-rate-limit";
 import {
   JournalWorkflowConflictError,
   submitJournalAnswer,
@@ -20,6 +21,10 @@ vi.mock("@/features/auth/server/session", () => ({
     }
   },
   requireAuthSession: vi.fn(),
+}));
+
+vi.mock("@/features/journal/server/journal-rate-limit", () => ({
+  consumeJournalRateLimit: vi.fn(),
 }));
 
 vi.mock("@/features/journal/server/journal-service", () => ({
@@ -92,6 +97,8 @@ describe("POST /api/journals/[id]/answers", () => {
     vi.mocked(requireAuthSession).mockResolvedValue({
       user: { id: AUTH_USER_ID, isAnonymous: true },
     } as Awaited<ReturnType<typeof requireAuthSession>>);
+    vi.mocked(consumeJournalRateLimit).mockReset();
+    vi.mocked(consumeJournalRateLimit).mockReturnValue({ allowed: true });
     vi.mocked(submitJournalAnswer).mockResolvedValue(snapshot);
   });
 
@@ -182,6 +189,22 @@ describe("POST /api/journals/[id]/answers", () => {
     );
 
     expect(response.status).toBe(401);
+    expect(submitJournalAnswer).not.toHaveBeenCalled();
+  });
+
+  it("rate limits adaptive answer processing", async () => {
+    vi.mocked(consumeJournalRateLimit).mockReturnValue({
+      allowed: false,
+      retryAfterSeconds: 9,
+    });
+
+    const response = await POST(
+      createRequest({ questionNumber: 1, answerText: "Private answer" }),
+      routeContext,
+    );
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("9");
     expect(submitJournalAnswer).not.toHaveBeenCalled();
   });
 });

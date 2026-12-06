@@ -1,5 +1,12 @@
+import {
+  requireAuthSession,
+  SessionRequiredError,
+} from "@/features/auth/server/session";
 import { isJournalQuestionNumber } from "@/features/journal/constants";
-import { TEMPORARY_CURRENT_USER_ID } from "@/features/journal/constants";
+import {
+  consumeJournalRateLimit,
+  journalRateLimitResponse,
+} from "@/features/journal/server/journal-rate-limit";
 import { JournalRepository } from "@/features/journal/server/journal-repository";
 import { createQuestionVoiceService } from "@/features/journal/server/question-voice/default-question-voice-service";
 import { QuestionVoiceGenerationError } from "@/features/journal/server/question-voice/groq-question-voice-generator";
@@ -13,21 +20,36 @@ function errorResponse(message: string, status: number) {
 }
 
 export async function GET(
-  _request: Request,
-  {
-    params,
-  }: { params: Promise<{ id: string; number: string }> },
+  request: Request,
+  { params }: { params: Promise<{ id: string; number: string }> },
 ) {
+  let session: Awaited<ReturnType<typeof requireAuthSession>>;
+  try {
+    session = await requireAuthSession(request.headers);
+  } catch (error) {
+    if (error instanceof SessionRequiredError) {
+      return errorResponse(error.message, error.status);
+    }
+    return errorResponse("The journal session could not be verified.", 503);
+  }
+
+  const limited = journalRateLimitResponse(
+    consumeJournalRateLimit({
+      userId: session.user.id,
+      isAnonymous: session.user.isAnonymous,
+      operation: "question-voice",
+    }),
+    "Please wait before requesting more question audio.",
+  );
+  if (limited) return limited;
+
   const { id, number: numberValue } = await params;
   const number = Number(numberValue);
   if (!isJournalQuestionNumber(number)) {
     return errorResponse("Journal question not found.", 404);
   }
 
-  const journal = await JournalRepository.findByIdForUser(
-    id,
-    TEMPORARY_CURRENT_USER_ID,
-  );
+  const journal = await JournalRepository.findByIdForUser(id, session.user.id);
   if (!journal) return errorResponse("Journal not found.", 404);
 
   const question = await JournalRepository.getAnswer(id, number);

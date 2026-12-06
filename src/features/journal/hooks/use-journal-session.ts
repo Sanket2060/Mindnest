@@ -46,6 +46,8 @@ export function getJournalAnswerErrorMessage(error: JournalApiError) {
       return "We couldn't find today's journal. Refresh the page and try again.";
     case "JOURNAL_CONFLICT":
       return "Your journal changed while we were saving. Try once more to sync it.";
+    case "RATE_LIMITED":
+      return "Please wait a moment before saving another reflection.";
     default:
       return "We couldn't save this reflection. Your words are still here—please try again.";
   }
