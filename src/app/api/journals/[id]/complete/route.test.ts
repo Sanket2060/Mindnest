@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  RegisteredAccountRequiredError,
+  requireRegisteredSession,
+  SessionRequiredError,
+} from "@/features/auth/server/session";
 import type { JournalWorkflowSnapshot } from "@/features/journal/types";
 import {
   completeJournal,
@@ -6,6 +11,24 @@ import {
 } from "@/features/journal/server/journal-completion-service";
 import { JournalNotFoundError } from "@/features/journal/server/journal-service";
 import { POST } from "./route";
+
+vi.mock("@/features/auth/server/session", () => ({
+  SessionRequiredError: class SessionRequiredError extends Error {
+    readonly status = 401;
+
+    constructor() {
+      super("A valid session is required.");
+    }
+  },
+  RegisteredAccountRequiredError: class RegisteredAccountRequiredError extends Error {
+    readonly status = 403;
+
+    constructor() {
+      super("A registered account is required.");
+    }
+  },
+  requireRegisteredSession: vi.fn(),
+}));
 
 vi.mock("@/features/journal/server/journal-completion-service", () => ({
   JournalCompletionConflictError: class JournalCompletionConflictError extends Error {},
@@ -21,6 +44,7 @@ vi.mock("@/features/journal/server/journal-service", () => ({
 }));
 
 const JOURNAL_ID = "11111111-1111-1111-1111-111111111111";
+const AUTH_USER_ID = "22222222-2222-2222-2222-222222222222";
 const routeContext = { params: Promise.resolve({ id: JOURNAL_ID }) };
 const completedSnapshot: JournalWorkflowSnapshot = {
   stage: "completed",
@@ -46,6 +70,10 @@ function createRequest(body: unknown) {
 
 describe("POST /api/journals/[id]/complete", () => {
   beforeEach(() => {
+    vi.mocked(requireRegisteredSession).mockReset();
+    vi.mocked(requireRegisteredSession).mockResolvedValue({
+      user: { id: AUTH_USER_ID, isAnonymous: false },
+    } as Awaited<ReturnType<typeof requireRegisteredSession>>);
     vi.mocked(completeJournal).mockResolvedValue(completedSnapshot);
   });
 
@@ -57,6 +85,10 @@ describe("POST /api/journals/[id]/complete", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual(completedSnapshot);
+    expect(completeJournal).toHaveBeenCalledWith(AUTH_USER_ID, JOURNAL_ID, {
+      summary: "My edited summary.",
+      moodRating: 4,
+    });
   });
 
   it("returns 400 for an empty summary or invalid mood", async () => {
@@ -119,5 +151,33 @@ describe("POST /api/journals/[id]/complete", () => {
     await expect(response.json()).resolves.toEqual({
       error: { code: "JOURNAL_CONFLICT", message: "Review is not ready" },
     });
+  });
+
+  it("rejects completion without a validated session", async () => {
+    vi.mocked(requireRegisteredSession).mockRejectedValue(
+      new SessionRequiredError(),
+    );
+
+    const response = await POST(
+      createRequest({ summary: "My edited summary.", moodRating: 4 }),
+      routeContext,
+    );
+
+    expect(response.status).toBe(401);
+    expect(completeJournal).not.toHaveBeenCalled();
+  });
+
+  it("rejects permanent completion for an anonymous user", async () => {
+    vi.mocked(requireRegisteredSession).mockRejectedValue(
+      new RegisteredAccountRequiredError(),
+    );
+
+    const response = await POST(
+      createRequest({ summary: "My edited summary.", moodRating: 4 }),
+      routeContext,
+    );
+
+    expect(response.status).toBe(403);
+    expect(completeJournal).not.toHaveBeenCalled();
   });
 });

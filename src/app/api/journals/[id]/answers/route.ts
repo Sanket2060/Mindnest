@@ -1,4 +1,7 @@
-import { TEMPORARY_CURRENT_USER_ID } from "@/features/journal/constants";
+import {
+  requireAuthSession,
+  SessionRequiredError,
+} from "@/features/auth/server/session";
 import { JournalNotFoundError } from "@/features/journal/server/journal-service";
 import {
   JournalWorkflowConflictError,
@@ -12,6 +15,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const session = await requireAuthSession(request.headers);
     const { id } = await params;
     const body = await request.json();
     const validation = submitJournalAnswerSchema.safeParse(body);
@@ -26,13 +30,17 @@ export async function POST(
     }
 
     const result = await submitJournalAnswer(
-      TEMPORARY_CURRENT_USER_ID,
+      session.user.id,
       id,
       validation.data,
     );
 
     return Response.json(result);
   } catch (error) {
+    if (error instanceof SessionRequiredError) {
+      return journalApiError("UNAUTHORIZED", error.message, error.status);
+    }
+
     if (error instanceof SyntaxError) {
       return journalApiError("INVALID_REQUEST", "Invalid JSON body.", 400);
     }

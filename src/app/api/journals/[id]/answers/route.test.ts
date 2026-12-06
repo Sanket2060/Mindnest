@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  requireAuthSession,
+  SessionRequiredError,
+} from "@/features/auth/server/session";
 import type { JournalWorkflowSnapshot } from "@/features/journal/types";
 import { JournalNotFoundError } from "@/features/journal/server/journal-service";
 import {
@@ -6,6 +10,17 @@ import {
   submitJournalAnswer,
 } from "@/features/journal/server/journal-workflow-service";
 import { POST } from "./route";
+
+vi.mock("@/features/auth/server/session", () => ({
+  SessionRequiredError: class SessionRequiredError extends Error {
+    readonly status = 401;
+
+    constructor() {
+      super("A valid session is required.");
+    }
+  },
+  requireAuthSession: vi.fn(),
+}));
 
 vi.mock("@/features/journal/server/journal-service", () => ({
   JournalNotFoundError: class JournalNotFoundError extends Error {
@@ -26,6 +41,7 @@ vi.mock("@/features/journal/server/journal-workflow-service", () => ({
 }));
 
 const JOURNAL_ID = "11111111-1111-1111-1111-111111111111";
+const AUTH_USER_ID = "22222222-2222-2222-2222-222222222222";
 const routeContext = {
   params: Promise.resolve({ id: JOURNAL_ID }),
 };
@@ -72,6 +88,10 @@ function createRequest(body: unknown) {
 
 describe("POST /api/journals/[id]/answers", () => {
   beforeEach(() => {
+    vi.mocked(requireAuthSession).mockReset();
+    vi.mocked(requireAuthSession).mockResolvedValue({
+      user: { id: AUTH_USER_ID, isAnonymous: true },
+    } as Awaited<ReturnType<typeof requireAuthSession>>);
     vi.mocked(submitJournalAnswer).mockResolvedValue(snapshot);
   });
 
@@ -83,6 +103,10 @@ describe("POST /api/journals/[id]/answers", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual(snapshot);
+    expect(submitJournalAnswer).toHaveBeenCalledWith(AUTH_USER_ID, JOURNAL_ID, {
+      questionNumber: 1,
+      answerText: "It was calm.",
+    });
   });
 
   it("returns 400 for invalid input", async () => {
@@ -147,5 +171,17 @@ describe("POST /api/journals/[id]/answers", () => {
     await expect(response.json()).resolves.toEqual({
       error: { code: "JOURNAL_CONFLICT", message: "Conflict" },
     });
+  });
+
+  it("rejects requests without a validated session", async () => {
+    vi.mocked(requireAuthSession).mockRejectedValue(new SessionRequiredError());
+
+    const response = await POST(
+      createRequest({ questionNumber: 1, answerText: "Private answer" }),
+      routeContext,
+    );
+
+    expect(response.status).toBe(401);
+    expect(submitJournalAnswer).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,8 @@
-import { TEMPORARY_CURRENT_USER_ID } from "@/features/journal/constants";
+import {
+  RegisteredAccountRequiredError,
+  requireRegisteredSession,
+  SessionRequiredError,
+} from "@/features/auth/server/session";
 import {
   completeJournal,
   JournalCompletionConflictError,
@@ -12,6 +16,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const session = await requireRegisteredSession(request.headers);
     const { id } = await params;
     const body = await request.json();
     const validation = completeJournalSchema.safeParse(body);
@@ -25,14 +30,18 @@ export async function POST(
       );
     }
 
-    const result = await completeJournal(
-      TEMPORARY_CURRENT_USER_ID,
-      id,
-      validation.data,
-    );
+    const result = await completeJournal(session.user.id, id, validation.data);
 
     return Response.json(result);
   } catch (error) {
+    if (error instanceof SessionRequiredError) {
+      return journalApiError("UNAUTHORIZED", error.message, error.status);
+    }
+
+    if (error instanceof RegisteredAccountRequiredError) {
+      return journalApiError("UNAUTHORIZED", error.message, error.status);
+    }
+
     if (error instanceof SyntaxError) {
       return journalApiError("INVALID_REQUEST", "Invalid JSON body.", 400);
     }

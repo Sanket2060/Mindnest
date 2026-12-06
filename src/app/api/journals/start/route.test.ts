@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  requireAuthSession,
+  SessionRequiredError,
+} from "@/features/auth/server/session";
 import type { JournalWorkflowStartResult } from "@/features/journal/types";
 import { InsufficientJournalQuestionsError } from "@/features/journal/server/daily-question-service";
 import {
@@ -6,6 +10,17 @@ import {
   startOrResumeJournal,
 } from "@/features/journal/server/journal-service";
 import { POST } from "./route";
+
+vi.mock("@/features/auth/server/session", () => ({
+  SessionRequiredError: class SessionRequiredError extends Error {
+    readonly status = 401;
+
+    constructor() {
+      super("A valid session is required.");
+    }
+  },
+  requireAuthSession: vi.fn(),
+}));
 
 vi.mock("@/features/journal/server/daily-question-service", () => ({
   InsufficientJournalQuestionsError: class InsufficientJournalQuestionsError extends Error {
@@ -39,8 +54,21 @@ const snapshot: JournalWorkflowStartResult = {
   progress: { answeredCount: 0, totalQuestions: 5 },
 };
 
+const AUTH_USER_ID = "22222222-2222-2222-2222-222222222222";
+
+function createRequest() {
+  return new Request("http://localhost/api/journals/start", {
+    method: "POST",
+    headers: { cookie: "better-auth.session_token=test" },
+  });
+}
+
 describe("POST /api/journals/start", () => {
   beforeEach(() => {
+    vi.mocked(requireAuthSession).mockReset();
+    vi.mocked(requireAuthSession).mockResolvedValue({
+      user: { id: AUTH_USER_ID, isAnonymous: true },
+    } as Awaited<ReturnType<typeof requireAuthSession>>);
     vi.mocked(startOrResumeJournal).mockResolvedValue(snapshot);
   });
 
@@ -49,10 +77,11 @@ describe("POST /api/journals/start", () => {
   });
 
   it("returns 201 for a newly created journal", async () => {
-    const response = await POST();
+    const response = await POST(createRequest());
 
     expect(response.status).toBe(201);
     await expect(response.json()).resolves.toEqual(snapshot);
+    expect(startOrResumeJournal).toHaveBeenCalledWith(AUTH_USER_ID);
   });
 
   it("returns 200 for a resumed journal", async () => {
@@ -61,7 +90,7 @@ describe("POST /api/journals/start", () => {
       resumed: true,
     });
 
-    const response = await POST();
+    const response = await POST(createRequest());
 
     expect(response.status).toBe(200);
   });
@@ -71,7 +100,7 @@ describe("POST /api/journals/start", () => {
       new JournalUserNotFoundError(),
     );
 
-    const response = await POST();
+    const response = await POST(createRequest());
 
     expect(response.status).toBe(404);
     await expect(response.json()).resolves.toEqual({
@@ -87,7 +116,7 @@ describe("POST /api/journals/start", () => {
       new InsufficientJournalQuestionsError(),
     );
 
-    const response = await POST();
+    const response = await POST(createRequest());
 
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toEqual({
@@ -103,7 +132,7 @@ describe("POST /api/journals/start", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.mocked(startOrResumeJournal).mockRejectedValue(new Error("database"));
 
-    const response = await POST();
+    const response = await POST(createRequest());
 
     expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({
@@ -112,5 +141,20 @@ describe("POST /api/journals/start", () => {
         message: "Failed to start or resume journal.",
       },
     });
+  });
+
+  it("rejects requests without a validated session", async () => {
+    vi.mocked(requireAuthSession).mockRejectedValue(new SessionRequiredError());
+
+    const response = await POST(createRequest());
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: "UNAUTHORIZED",
+        message: "A valid session is required.",
+      },
+    });
+    expect(startOrResumeJournal).not.toHaveBeenCalled();
   });
 });
