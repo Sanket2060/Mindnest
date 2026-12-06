@@ -4,6 +4,7 @@ import { anonymous } from "better-auth/plugins";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { transferPendingAnonymousJournals } from "@/features/journal/server/journal-ownership-transfer-service";
 
 import { readAuthEnvironment } from "./auth-env";
 
@@ -42,6 +43,12 @@ export const authOptions = {
   plugins: [
     anonymous({
       disableDeleteAnonymousUser: true,
+      onLinkAccount: async ({ anonymousUser, newUser }) => {
+        await transferPendingAnonymousJournals(
+          anonymousUser.user.id,
+          newUser.user.id,
+        );
+      },
     }),
   ],
   advanced: {

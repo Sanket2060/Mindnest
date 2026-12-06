@@ -1,0 +1,1 @@
+ALTER TABLE "journals" ADD COLUMN "account_save_requested_at" timestamp with time zone;

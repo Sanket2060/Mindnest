@@ -56,6 +56,34 @@ export const JournalRepository = {
     return journal ?? null;
   },
 
+  async findPendingAccountSaveJournals(userId: string): Promise<Journal[]> {
+    return db
+      .select()
+      .from(journals)
+      .where(
+        and(
+          eq(journals.userId, userId),
+          isNotNull(journals.accountSaveRequestedAt),
+        ),
+      );
+  },
+
+  async transferPendingAccountSaveJournals(
+    anonymousUserId: string,
+    registeredUserId: string,
+  ): Promise<Journal[]> {
+    return db
+      .update(journals)
+      .set({ userId: registeredUserId, updatedAt: new Date() })
+      .where(
+        and(
+          eq(journals.userId, anonymousUserId),
+          isNotNull(journals.accountSaveRequestedAt),
+        ),
+      )
+      .returning();
+  },
+
   async addQuestionsIfMissing(
     journalId: string,
     questions: SelectedDailyQuestion[],

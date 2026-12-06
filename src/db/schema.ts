@@ -168,6 +168,9 @@ export const journals = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
     completedAt: timestamp("completed_at", { withTimezone: true }),
+    accountSaveRequestedAt: timestamp("account_save_requested_at", {
+      withTimezone: true,
+    }),
   },
   (table) => [
     uniqueIndex("journals_user_date_idx").on(table.userId, table.journalDate),

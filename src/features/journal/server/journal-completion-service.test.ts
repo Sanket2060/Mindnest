@@ -51,6 +51,7 @@ describe("completeJournal", () => {
       createdAt: new Date("2026-11-22T00:00:00Z"),
       updatedAt: new Date("2026-11-22T00:00:00Z"),
       completedAt: null,
+    accountSaveRequestedAt: null,
     };
     answers = [1, 2, 3, 4, 5].map((number) => createAnswer(number));
 

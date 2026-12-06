@@ -60,6 +60,7 @@ describe("Q5 journal review workflow", () => {
       createdAt: new Date("2026-11-22T00:00:00Z"),
       updatedAt: new Date("2026-11-22T00:00:00Z"),
       completedAt: null,
+    accountSaveRequestedAt: null,
     };
     questions = [
       createQuestion(1, "Answer 1"),

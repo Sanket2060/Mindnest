@@ -68,6 +68,7 @@ describe("journal state machine", () => {
       createdAt: new Date("2026-11-25T00:00:00Z"),
       updatedAt: new Date("2026-11-25T00:00:00Z"),
       completedAt: null,
+    accountSaveRequestedAt: null,
     };
     questions = [
       createQuestion(1, "How was your day?"),

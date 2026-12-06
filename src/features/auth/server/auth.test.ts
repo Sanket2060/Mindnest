@@ -1,6 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+const mocks = vi.hoisted(() => ({
+  transferPendingAnonymousJournals: vi.fn(),
+}));
+
 vi.mock("@/db", () => ({ db: {} }));
+vi.mock(
+  "@/features/journal/server/journal-ownership-transfer-service",
+  () => ({
+    transferPendingAnonymousJournals:
+      mocks.transferPendingAnonymousJournals,
+  }),
+);
 
 let authOptions: typeof import("./auth").authOptions;
 
@@ -45,6 +56,34 @@ describe("Better Auth configuration", () => {
     expect(anonymousPlugin?.options).toMatchObject({
       disableDeleteAnonymousUser: true,
     });
+  });
+
+  it("transfers pending guest journals using server-trusted linked users", async () => {
+    const anonymousPlugin = authOptions.plugins.find(
+      (plugin) => plugin.id === "anonymous",
+    );
+    const onLinkAccount = anonymousPlugin?.options?.onLinkAccount;
+    mocks.transferPendingAnonymousJournals.mockResolvedValue({
+      transferredCount: 1,
+    });
+
+    expect(onLinkAccount).toBeTypeOf("function");
+    await onLinkAccount?.({
+      anonymousUser: {
+        user: { id: "anonymous-user" },
+        session: {},
+      },
+      newUser: {
+        user: { id: "registered-user" },
+        session: {},
+      },
+      ctx: {},
+    } as never);
+
+    expect(mocks.transferPendingAnonymousJournals).toHaveBeenCalledWith(
+      "anonymous-user",
+      "registered-user",
+    );
   });
 
   it("rate limits anonymous account creation", () => {
