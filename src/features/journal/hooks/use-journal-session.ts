@@ -31,6 +31,8 @@ export function getJournalStartErrorMessage(error: JournalApiError) {
       return "Today's journal questions aren't ready yet. Please try again later.";
     case "JOURNAL_CONFLICT":
       return "Your journal changed while we were opening it. Please try again.";
+    case "UNAUTHORIZED":
+      return "We couldn't prepare a private journal session. Please try again.";
     default:
       return "We couldn't prepare your journal. Please try again.";
   }

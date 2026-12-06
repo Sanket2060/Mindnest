@@ -14,6 +14,12 @@ import type {
 } from "@/features/journal/types";
 import { JournalApiError, JournalService } from "@/services/journal";
 
+const authMocks = vi.hoisted(() => ({ ensureJournalSession: vi.fn() }));
+
+vi.mock("@/features/auth/client/ensure-journal-session", () => ({
+  ensureJournalSession: authMocks.ensureJournalSession,
+}));
+
 vi.mock("@/services/journal", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/services/journal")>();
   return {
@@ -105,6 +111,12 @@ describe("useJournalSession", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-12-01T08:00:00.000Z"));
     window.localStorage.clear();
+    authMocks.ensureJournalSession.mockReset();
+    authMocks.ensureJournalSession.mockResolvedValue({
+      userId: "registered-user-id",
+      kind: "registered",
+      created: false,
+    });
     vi.mocked(JournalService.startOrResume).mockReset();
     vi.mocked(JournalService.startOrResume).mockResolvedValue(snapshot);
     vi.mocked(JournalService.submitAnswer).mockReset();

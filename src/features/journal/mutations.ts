@@ -1,14 +1,26 @@
 import { mutationOptions } from "@tanstack/react-query";
+import { ensureJournalSession } from "@/features/auth/client/ensure-journal-session";
 import type {
   CompleteJournalInput,
   SubmitJournalAnswerInput,
 } from "@/features/journal/validation";
-import { JournalService } from "@/services/journal";
+import { JournalApiError, JournalService } from "@/services/journal";
 
 export const startOrResumeJournalMutation = () =>
   mutationOptions({
     mutationKey: ["journals", "start-or-resume"],
-    mutationFn: () => JournalService.startOrResume(),
+    mutationFn: async () => {
+      try {
+        await ensureJournalSession();
+      } catch (cause) {
+        throw new JournalApiError("Failed to initialize a journal session.", {
+          code: "UNAUTHORIZED",
+          cause,
+        });
+      }
+
+      return JournalService.startOrResume();
+    },
   });
 
 export const submitJournalAnswerMutation = () =>

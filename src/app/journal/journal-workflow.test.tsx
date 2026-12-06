@@ -16,6 +16,12 @@ import type {
 } from "@/features/journal/validation";
 import { JournalService } from "@/services/journal";
 
+const authMocks = vi.hoisted(() => ({ ensureJournalSession: vi.fn() }));
+
+vi.mock("@/features/auth/client/ensure-journal-session", () => ({
+  ensureJournalSession: authMocks.ensureJournalSession,
+}));
+
 vi.mock("@/features/auth/client/auth-client", () => ({
   authClient: {
     useSession: () => ({
@@ -97,6 +103,12 @@ describe("complete journal workflow", () => {
     window.localStorage.clear();
     window.sessionStorage.clear();
     window.history.replaceState(null, "", "/journal");
+    authMocks.ensureJournalSession.mockReset();
+    authMocks.ensureJournalSession.mockResolvedValue({
+      userId: "registered-user",
+      kind: "registered",
+      created: false,
+    });
     delete window.SpeechRecognition;
     delete window.webkitSpeechRecognition;
     vi.spyOn(JournalService, "startOrResume").mockResolvedValue({
