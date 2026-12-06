@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import JournalPage from "@/app/journal/page";
@@ -10,6 +10,20 @@ import type {
   JournalWorkflowStartResult,
 } from "@/features/journal/types";
 
+const authMocks = vi.hoisted(() => ({
+  useSession: vi.fn(),
+  signInSocial: vi.fn(),
+  signOut: vi.fn(),
+}));
+
+vi.mock("@/features/auth/client/auth-client", () => ({
+  authClient: {
+    useSession: authMocks.useSession,
+    signIn: { social: authMocks.signInSocial },
+    signOut: authMocks.signOut,
+  },
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
@@ -18,17 +32,12 @@ vi.mock("@/features/journal/hooks/use-journal-session", () => ({
   useJournalSession: vi.fn(),
 }));
 
-vi.mock(
-  "@/features/journal/speech-recognition/journal-provider",
-  async () => {
-    const webSpeech = await vi.importActual<
-      typeof import("@/features/journal/speech-recognition/providers/web-speech-provider")
-    >(
-      "@/features/journal/speech-recognition/providers/web-speech-provider",
-    );
-    return { createJournalSpeechProvider: webSpeech.createWebSpeechProvider };
-  },
-);
+vi.mock("@/features/journal/speech-recognition/journal-provider", async () => {
+  const webSpeech = await vi.importActual<
+    typeof import("@/features/journal/speech-recognition/providers/web-speech-provider")
+  >("@/features/journal/speech-recognition/providers/web-speech-provider");
+  return { createJournalSpeechProvider: webSpeech.createWebSpeechProvider };
+});
 
 const answeringSnapshot: JournalWorkflowSnapshot = {
   stage: "answering",
@@ -90,6 +99,13 @@ function mockSession(
 
 describe("JournalPage start and resume states", () => {
   beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, "", "/journal");
+    authMocks.useSession.mockReturnValue({
+      data: { user: { id: "registered-user" } },
+      isPending: false,
+    });
     delete window.SpeechRecognition;
     delete window.webkitSpeechRecognition;
     start.mockClear();
@@ -333,6 +349,76 @@ describe("JournalPage start and resume states", () => {
     expect(
       screen.getByRole("heading", { name: "Take a final look at your day" }),
     ).toBeInTheDocument();
+  });
+
+  it("asks a guest to sign in before completing the journal", async () => {
+    const user = userEvent.setup();
+    authMocks.useSession.mockReturnValue({ data: null, isPending: false });
+    mockSession({
+      snapshot: {
+        ...answeringSnapshot,
+        stage: "review",
+        journal: {
+          ...answeringSnapshot.journal,
+          summary: "A thoughtful day.",
+          moodRating: 4,
+        },
+      },
+    });
+    render(<JournalPage />);
+
+    await user.click(screen.getByRole("button", { name: "Save journal" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Sign in to save your journal" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    ).toBeInTheDocument();
+    expect(completeJournal).not.toHaveBeenCalled();
+    expect(
+      window.sessionStorage.getItem("serenity:pending-journal-save"),
+    ).toContain("A thoughtful day.");
+    expect(
+      window.localStorage.getItem("serenity:pending-journal-save"),
+    ).toBeNull();
+  });
+
+  it("finishes a pending save after Google returns an authenticated session", async () => {
+    const reviewSnapshot: JournalWorkflowSnapshot = {
+      ...answeringSnapshot,
+      stage: "review",
+      journal: {
+        ...answeringSnapshot.journal,
+        summary: "Server-generated summary.",
+        moodRating: 3,
+      },
+    };
+    window.sessionStorage.setItem(
+      "serenity:pending-journal-save",
+      JSON.stringify({
+        journalId: reviewSnapshot.journal.id,
+        input: { summary: "My preserved edit.", moodRating: 5 },
+      }),
+    );
+    window.history.replaceState(null, "", "/journal?save=pending");
+    mockSession({ snapshot: reviewSnapshot });
+
+    render(<JournalPage />);
+
+    await waitFor(() =>
+      expect(completeJournal).toHaveBeenCalledWith({
+        summary: "My preserved edit.",
+        moodRating: 5,
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        window.sessionStorage.getItem("serenity:pending-journal-save"),
+      ).toBeNull(),
+    );
+    expect(window.location.pathname).toBe("/journal");
+    expect(window.location.search).toBe("");
   });
 
   it("recognizes a resumed completed snapshot", () => {

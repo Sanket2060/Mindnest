@@ -1,5 +1,6 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
+import { anonymous } from "better-auth/plugins";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -28,6 +29,11 @@ export const authOptions = {
       includeGrantedScopes: false,
     },
   },
+  plugins: [
+    anonymous({
+      disableDeleteAnonymousUser: true,
+    }),
+  ],
   advanced: {
     database: {
       generateId: "uuid",

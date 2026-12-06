@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { AuthenticationDialog } from "./authentication-dialog";
+
+const mocks = vi.hoisted(() => ({ signInSocial: vi.fn() }));
+
+vi.mock("@/features/auth/client/auth-client", () => ({
+  authClient: { signIn: { social: mocks.signInSocial } },
+}));
+
+describe("AuthenticationDialog", () => {
+  it("starts Google sign-in with save-resume callbacks", async () => {
+    const user = userEvent.setup();
+    mocks.signInSocial.mockResolvedValue({ data: {}, error: null });
+    render(
+      <AuthenticationDialog
+        open
+        onOpenChangeAction={vi.fn()}
+        callbackURL="/journal?save=pending"
+        errorCallbackURL="/journal?auth=failed"
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    );
+
+    expect(mocks.signInSocial).toHaveBeenCalledWith({
+      provider: "google",
+      callbackURL: "/journal?save=pending",
+      errorCallbackURL: "/journal?auth=failed",
+    });
+  });
+
+  it("lets the guest close the dialog without discarding their work", async () => {
+    const user = userEvent.setup();
+    const onOpenChangeAction = vi.fn();
+    render(
+      <AuthenticationDialog
+        open
+        onOpenChangeAction={onOpenChangeAction}
+        callbackURL="/journal?save=pending"
+        errorCallbackURL="/journal?auth=failed"
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Close sign-in dialog" }),
+    );
+
+    expect(onOpenChangeAction).toHaveBeenCalled();
+    expect(onOpenChangeAction.mock.calls[0]?.[0]).toBe(false);
+  });
+});

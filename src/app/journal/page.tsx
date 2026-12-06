@@ -5,10 +5,13 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { ArrowRight, LoaderCircle, Mic, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { authClient } from "@/features/auth/client/auth-client";
+import { AuthenticationDialog } from "@/features/auth/components/authentication-dialog";
 import { JournalAnswerError } from "@/features/journal/components/journal-answer-error";
 import { JournalCompleted } from "@/features/journal/components/journal-completed";
 import { JournalLoading } from "@/features/journal/components/journal-loading";
@@ -20,6 +23,12 @@ import { QuestionSpeechControl } from "@/features/journal/components/question-sp
 import { useQuestionSpeech } from "@/features/journal/hooks/use-question-speech";
 import { useJournalSession } from "@/features/journal/hooks/use-journal-session";
 import { useSpeechRecognition } from "@/features/journal/hooks/use-speech-recognition";
+import {
+  clearPendingJournalSave,
+  readPendingJournalSave,
+  storePendingJournalSave,
+} from "@/features/journal/pending-journal-save";
+import type { CompleteJournalInput } from "@/features/journal/validation";
 
 function formatRecordingDuration(durationMs: number) {
   const totalSeconds = Math.floor(durationMs / 1_000);
@@ -46,10 +55,39 @@ function JournalPage() {
     isCompleting,
     completionErrorMessage,
   } = useJournalSession();
+  const { data: authSession, isPending: isSessionPending } =
+    authClient.useSession();
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [desktopHistoryOpen, setDesktopHistoryOpen] = useState(true);
   const [entry, setEntry] = useState("");
   const [entryError, setEntryError] = useState<string | null>(null);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const [authDialogError, setAuthDialogError] = useState<string | null>(null);
+  const autoSaveAttemptedRef = useRef(false);
+  const isRegisteredUser = Boolean(
+    authSession?.user &&
+    !(authSession.user as typeof authSession.user & { isAnonymous?: boolean })
+      .isAnonymous,
+  );
+  const restoredReviewInput = useMemo(() => {
+    if (snapshot?.stage !== "review" || typeof window === "undefined") {
+      return null;
+    }
+
+    return readPendingJournalSave(snapshot.journal.id)?.input ?? null;
+  }, [snapshot]);
+  const oauthReturnError = useMemo(() => {
+    if (snapshot?.stage !== "review" || typeof window === "undefined") {
+      return null;
+    }
+
+    const searchParams = new URLSearchParams(window.location.search);
+    if (searchParams.get("auth") !== "failed") return null;
+
+    return searchParams.get("error") === "access_denied"
+      ? "Google sign-in was cancelled. Your journal is still here."
+      : "Google sign-in did not finish. Your journal is still here, so you can try again.";
+  }, [snapshot]);
   const questionKey = snapshot?.currentQuestion
     ? `${snapshot.journal.id}:${snapshot.currentQuestion.number}`
     : "no-active-question";
@@ -215,6 +253,79 @@ function JournalPage() {
     closeHistory();
   };
 
+  const clearPendingSaveState = useCallback(() => {
+    clearPendingJournalSave();
+    window.history.replaceState(null, "", "/journal");
+  }, []);
+
+  const saveCompletedJournal = useCallback(
+    (input: CompleteJournalInput) =>
+      completeJournal(input).then((result) => {
+        clearPendingSaveState();
+        return result;
+      }),
+    [clearPendingSaveState, completeJournal],
+  );
+
+  const handleSaveJournal = useCallback(
+    (input: CompleteJournalInput) => {
+      if (snapshot?.stage !== "review") return Promise.resolve();
+
+      if (isRegisteredUser) {
+        return saveCompletedJournal(input).then(() => undefined);
+      }
+
+      storePendingJournalSave({ journalId: snapshot.journal.id, input });
+      setAuthDialogError(
+        isSessionPending
+          ? "We are still checking your sign-in. You can continue with Google in a moment."
+          : null,
+      );
+      setAuthDialogOpen(true);
+      return Promise.resolve();
+    },
+    [isRegisteredUser, isSessionPending, saveCompletedJournal, snapshot],
+  );
+
+  const handleAuthDialogOpenChange = useCallback((open: boolean) => {
+    setAuthDialogOpen(open);
+    if (open) return;
+
+    setAuthDialogError(null);
+    const searchParams = new URLSearchParams(window.location.search);
+    if (searchParams.get("auth") === "failed") {
+      window.history.replaceState(null, "", "/journal");
+    }
+  }, []);
+
+  const handleRetryCompletion = useCallback(
+    () =>
+      retryCompletion().then(() => {
+        clearPendingSaveState();
+      }),
+    [clearPendingSaveState, retryCompletion],
+  );
+
+  useEffect(() => {
+    if (snapshot?.stage !== "review") return;
+
+    const pendingSave = readPendingJournalSave(snapshot.journal.id);
+    const searchParams = new URLSearchParams(window.location.search);
+
+    if (
+      searchParams.get("save") !== "pending" ||
+      isSessionPending ||
+      !isRegisteredUser ||
+      !pendingSave ||
+      autoSaveAttemptedRef.current
+    ) {
+      return;
+    }
+
+    autoSaveAttemptedRef.current = true;
+    void saveCompletedJournal(pendingSave.input).catch(() => undefined);
+  }, [isRegisteredUser, isSessionPending, saveCompletedJournal, snapshot]);
+
   return (
     <JournalShell
       today={today}
@@ -321,9 +432,9 @@ function JournalPage() {
                     ? "Transcribing your reflection…"
                     : isListening
                       ? `Recording… ${formatRecordingDuration(recordingDurationMs)}`
-                    : isSpeechSupported
-                      ? "Tap to start recording"
-                      : "Voice input unavailable"}
+                      : isSpeechSupported
+                        ? "Tap to start recording"
+                        : "Voice input unavailable"}
                 </p>
                 <p
                   id="microphone-help"
@@ -332,10 +443,10 @@ function JournalPage() {
                   {isTranscribing
                     ? "You can keep editing while the final words are added."
                     : isListening && interimTranscript
-                    ? `Hearing: ${interimTranscript}`
-                    : isListening
-                      ? "Audio is recorded locally until you stop."
-                      : "After you stop, the recording is sent securely to Groq for transcription."}
+                      ? `Hearing: ${interimTranscript}`
+                      : isListening
+                        ? "Audio is recorded locally until you stop."
+                        : "After you stop, the recording is sent securely to Groq for transcription."}
                 </p>
               </div>
               {isListening && (
@@ -451,10 +562,11 @@ function JournalPage() {
         <JournalReview
           key={`${snapshot.journal.id}:${snapshot.journal.summary}:${snapshot.journal.moodRating}`}
           snapshot={snapshot}
-          onSaveAction={(input) => completeJournal(input).then(() => undefined)}
+          onSaveAction={handleSaveJournal}
           isSaving={isCompleting}
           completionErrorMessage={completionErrorMessage}
-          onRetryAction={() => retryCompletion().then(() => undefined)}
+          onRetryAction={handleRetryCompletion}
+          restoredInput={restoredReviewInput}
         />
       ) : snapshot?.stage === "completed" ? (
         <JournalCompleted snapshot={snapshot} />
@@ -472,6 +584,13 @@ function JournalPage() {
           onRetry={() => void retryStart().catch(() => undefined)}
         />
       )}
+      <AuthenticationDialog
+        open={authDialogOpen || Boolean(oauthReturnError)}
+        onOpenChangeAction={handleAuthDialogOpenChange}
+        callbackURL="/journal?save=pending"
+        errorCallbackURL="/journal?auth=failed"
+        errorMessage={authDialogError ?? oauthReturnError}
+      />
     </JournalShell>
   );
 }

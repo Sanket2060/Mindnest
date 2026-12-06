@@ -16,6 +16,16 @@ import type {
 } from "@/features/journal/validation";
 import { JournalService } from "@/services/journal";
 
+vi.mock("@/features/auth/client/auth-client", () => ({
+  authClient: {
+    useSession: () => ({
+      data: { user: { id: "registered-user" } },
+      isPending: false,
+    }),
+    signOut: vi.fn(),
+  },
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
@@ -85,6 +95,8 @@ function reviewSnapshot(answers: readonly string[]): JournalWorkflowSnapshot {
 describe("complete journal workflow", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, "", "/journal");
     delete window.SpeechRecognition;
     delete window.webkitSpeechRecognition;
     vi.spyOn(JournalService, "startOrResume").mockResolvedValue({

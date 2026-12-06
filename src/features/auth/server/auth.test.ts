@@ -35,4 +35,15 @@ describe("Better Auth configuration", () => {
       scope: ["openid", "email", "profile"],
     });
   });
+
+  it("enables anonymous sessions without allowing automatic guest deletion", () => {
+    const anonymousPlugin = authOptions.plugins.find(
+      (plugin) => plugin.id === "anonymous",
+    );
+
+    expect(anonymousPlugin).toBeDefined();
+    expect(anonymousPlugin?.options).toMatchObject({
+      disableDeleteAnonymousUser: true,
+    });
+  });
 });

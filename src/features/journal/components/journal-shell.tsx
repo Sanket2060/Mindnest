@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CalendarDays, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LogoutButton } from "@/features/auth/components/logout-button";
 import { JournalHistorySidebar } from "@/features/journal/components/journal-history-sidebar";
 
 type JournalShellProps = {
@@ -62,8 +63,11 @@ export function JournalShell({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-            <CalendarDays className="size-4" />
-            <span className="hidden min-[390px]:inline">{today}</span>
+            <div className="hidden items-center gap-2 min-[390px]:flex">
+              <CalendarDays className="size-4" />
+              <span>{today}</span>
+            </div>
+            <LogoutButton />
           </div>
         </header>
 

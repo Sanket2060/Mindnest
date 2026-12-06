@@ -23,6 +23,14 @@ function expectUserForeignKey(
 }
 
 describe("Better Auth database schema", () => {
+  it("marks anonymous users with a required false-by-default flag", () => {
+    expect(users.isAnonymous.name).toBe("is_anonymous");
+    expect(users.isAnonymous.getSQLType()).toBe("boolean");
+    expect(users.isAnonymous.notNull).toBe(true);
+    expect(users.isAnonymous.hasDefault).toBe(true);
+    expect(users.isAnonymous.default).toBe(false);
+  });
+
   it("uses UUID primary keys with database defaults for every auth table", () => {
     for (const id of [users.id, sessions.id, accounts.id, verifications.id]) {
       expect(id.getSQLType()).toBe("uuid");

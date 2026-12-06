@@ -6,6 +6,10 @@ const migration = readFileSync(
   new URL("../../drizzle/0011_fresh_infant_terrible.sql", import.meta.url),
   "utf8",
 );
+const anonymousMigration = readFileSync(
+  new URL("../../drizzle/0012_nostalgic_wrecker.sql", import.meta.url),
+  "utf8",
+);
 
 describe("Better Auth database migration", () => {
   it("does not contain destructive table or data operations", () => {
@@ -34,5 +38,25 @@ describe("Better Auth database migration", () => {
     );
     expect(migration).not.toMatch(/ALTER TABLE \"journals\"/i);
     expect(migration).not.toMatch(/ALTER TABLE \"conversations\"/i);
+  });
+});
+
+describe("Better Auth anonymous-user migration", () => {
+  it("adds only the required false-by-default anonymous marker", () => {
+    expect(anonymousMigration.trim()).toBe(
+      'ALTER TABLE "users" ADD COLUMN "is_anonymous" boolean DEFAULT false NOT NULL;',
+    );
+  });
+
+  it("preserves existing rows, IDs, relationships, and authentication tables", () => {
+    expect(anonymousMigration).not.toMatch(
+      /^\s*(?:DROP|DELETE|TRUNCATE|UPDATE)\b/im,
+    );
+    expect(anonymousMigration).not.toMatch(
+      /ALTER TABLE "(?:journals|conversations|sessions|accounts)"/i,
+    );
+    expect(anonymousMigration).not.toMatch(
+      /ALTER TABLE "users" (?:ALTER|DROP) COLUMN "id"/i,
+    );
   });
 });
