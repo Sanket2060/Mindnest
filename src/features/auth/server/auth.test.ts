@@ -24,6 +24,7 @@ describe("Better Auth configuration", () => {
 
   it("generates UUIDs compatible with the existing users table", () => {
     expect(authOptions.advanced.database.generateId).toBe("uuid");
+    expect(authOptions.advanced.database.validateSchema).toBe(true);
   });
 
   it("uses the configured application origin and only basic identity scopes", () => {

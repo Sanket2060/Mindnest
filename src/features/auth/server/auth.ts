@@ -31,6 +31,7 @@ export const authOptions = {
   advanced: {
     database: {
       generateId: "uuid",
+      validateSchema: true,
     },
   },
 } satisfies BetterAuthOptions;
