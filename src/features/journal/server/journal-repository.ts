@@ -84,6 +84,33 @@ export const JournalRepository = {
       .returning();
   },
 
+  async prepareAccountSave(
+    journalId: string,
+    userId: string,
+    summary: string,
+    moodRating: number,
+    requestedAt: Date,
+  ): Promise<Journal | null> {
+    const [journal] = await db
+      .update(journals)
+      .set({
+        summary,
+        moodRating,
+        accountSaveRequestedAt: requestedAt,
+        updatedAt: requestedAt,
+      })
+      .where(
+        and(
+          eq(journals.id, journalId),
+          eq(journals.userId, userId),
+          eq(journals.status, "in_progress"),
+        ),
+      )
+      .returning();
+
+    return journal ?? null;
+  },
+
   async addQuestionsIfMissing(
     journalId: string,
     questions: SelectedDailyQuestion[],
