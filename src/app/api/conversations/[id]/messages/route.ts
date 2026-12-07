@@ -1,6 +1,9 @@
-import { db } from "@/db";
-import { conversations, messages } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { requireAuthSession } from "@/features/auth/server/session";
+import {
+  conversationApiError,
+  handleConversationApiError,
+} from "@/features/chat/server/conversation-api-response";
+import { ConversationOwnershipService } from "@/features/chat/server/conversation-ownership-service";
 import { addMessageSchema } from "@/features/chat/validation";
 
 export async function POST(
@@ -8,46 +11,28 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const session = await requireAuthSession(req.headers);
     const { id } = await params;
-
-    const [existing] = await db
-      .select({ id: conversations.id })
-      .from(conversations)
-      .where(eq(conversations.id, id))
-      .limit(1);
-
-    if (!existing) {
-      return Response.json(
-        { error: "Conversation not found" },
-        { status: 404 },
-      );
-    }
-
     const body = await req.json();
     const result = addMessageSchema.safeParse(body);
 
     if (!result.success) {
-      return Response.json(
-        { error: "Invalid input", details: result.error.flatten() },
-        { status: 400 },
+      return conversationApiError(
+        "INVALID_REQUEST",
+        "Invalid input.",
+        400,
+        result.error.flatten(),
       );
     }
 
-    const [message] = await db
-      .insert(messages)
-      .values({
-        conversationId: id,
-        role: result.data.role,
-        content: result.data.content,
-      })
-      .returning();
-
-    return Response.json(message);
-  } catch (error) {
-    console.error("Failed to add message:", error);
-    return Response.json(
-      { error: "Failed to add message" },
-      { status: 500 },
+    const message = await ConversationOwnershipService.addMessage(
+      session.user.id,
+      id,
+      result.data,
     );
+
+    return Response.json(message, { status: 201 });
+  } catch (error) {
+    return handleConversationApiError(error, "Failed to add message.");
   }
 }

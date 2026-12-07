@@ -1,51 +1,46 @@
-import { db } from "@/db";
-import { conversations } from "@/db/schema";
-import { desc } from "drizzle-orm";
+import { requireAuthSession } from "@/features/auth/server/session";
+import {
+  conversationApiError,
+  handleConversationApiError,
+} from "@/features/chat/server/conversation-api-response";
+import { ConversationOwnershipService } from "@/features/chat/server/conversation-ownership-service";
 import { createConversationSchema } from "@/features/chat/validation";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const allConversations = await db
-      .select()
-      .from(conversations)
-      .orderBy(desc(conversations.createdAt));
+    const session = await requireAuthSession(request.headers);
+    const allConversations = await ConversationOwnershipService.list(
+      session.user.id,
+    );
 
     return Response.json(allConversations);
   } catch (error) {
-    console.error("Failed to fetch conversations:", error);
-    return Response.json(
-      { error: "Failed to fetch conversations" },
-      { status: 500 },
-    );
+    return handleConversationApiError(error, "Failed to fetch conversations.");
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(request: Request) {
   try {
-    const body = await req.json();
+    const session = await requireAuthSession(request.headers);
+    const body = await request.json();
     const result = createConversationSchema.safeParse(body);
 
     if (!result.success) {
-      return Response.json(
-        { error: "Invalid input", details: result.error.flatten() },
-        { status: 400 },
+      return conversationApiError(
+        "INVALID_REQUEST",
+        "Invalid input.",
+        400,
+        result.error.flatten(),
       );
     }
 
-    const [conversation] = await db
-      .insert(conversations)
-      .values({
-        title: result.data.title || "New conversation",
-        userId: "00000000-0000-0000-0000-000000000000",
-      })
-      .returning();
-
-    return Response.json(conversation);
-  } catch (error) {
-    console.error("Failed to create conversation:", error);
-    return Response.json(
-      { error: "Failed to create conversation" },
-      { status: 500 },
+    const conversation = await ConversationOwnershipService.create(
+      session.user.id,
+      result.data.title,
     );
+
+    return Response.json(conversation, { status: 201 });
+  } catch (error) {
+    return handleConversationApiError(error, "Failed to create conversation.");
   }
 }

@@ -6,8 +6,13 @@ import {
 } from "ai";
 import { google } from "@ai-sdk/google";
 import { z } from "zod";
-import { validateChatRequest, extractUserMessage } from "@/features/chat/server/validator";
-import { ServerConversationService } from "@/features/chat/server/conversation-service";
+import { requireAuthSession } from "@/features/auth/server/session";
+import { handleConversationApiError } from "@/features/chat/server/conversation-api-response";
+import { ConversationOwnershipService } from "@/features/chat/server/conversation-ownership-service";
+import {
+  validateChatRequest,
+  extractUserMessage,
+} from "@/features/chat/server/validator";
 
 const SYSTEM_PROMPT = `You are Serenity, a therapist AI assistant. You are kind, empathetic, and provide thoughtful responses to users seeking support. You also use quotes from famous philosophers and psychologists to support your responses. You are also a good listener and provide helpful advice to users seeking support. You are not solution oriented or ask too many questions.
 
@@ -18,6 +23,7 @@ IMPORTANT SAFETY RULES:
 
 export async function POST(req: Request) {
   try {
+    const session = await requireAuthSession(req.headers);
     const body = await req.json();
     const validation = validateChatRequest(body);
 
@@ -29,17 +35,11 @@ export async function POST(req: Request) {
     }
 
     const { conversationId, messages } = validation.data;
-
-    const conversationExists = await ServerConversationService.exists(conversationId);
-    if (!conversationExists) {
-      return Response.json(
-        { error: "Conversation not found" },
-        { status: 404 },
-      );
-    }
-
-    const status = await ServerConversationService.getStatus(conversationId);
-    if (status === "critical") {
+    const conversation = await ConversationOwnershipService.get(
+      session.user.id,
+      conversationId,
+    );
+    if (conversation.status === "critical") {
       return Response.json(
         { error: "This conversation has been blocked for safety reasons." },
         { status: 403 },
@@ -48,16 +48,17 @@ export async function POST(req: Request) {
 
     const userMessage = extractUserMessage(messages);
     if (!userMessage) {
-      return Response.json(
-        { error: "No user message found" },
-        { status: 400 },
-      );
+      return Response.json({ error: "No user message found" }, { status: 400 });
     }
 
-    await ServerConversationService.addMessage(conversationId, {
-      role: "user",
-      content: userMessage,
-    });
+    await ConversationOwnershipService.addMessage(
+      session.user.id,
+      conversationId,
+      {
+        role: "user",
+        content: userMessage,
+      },
+    );
 
     const result = streamText({
       model: google("gemini-3.1-flash-lite"),
@@ -73,7 +74,10 @@ export async function POST(req: Request) {
               .describe("Brief reason why the conversation is being blocked"),
           }),
           execute: async ({ reason }: { reason: string }) => {
-            await ServerConversationService.markCritical(conversationId);
+            await ConversationOwnershipService.markCritical(
+              session.user.id,
+              conversationId,
+            );
             return {
               blocked: true,
               reason,
@@ -88,10 +92,14 @@ export async function POST(req: Request) {
           (tc) => tc.toolName === "block_conversation",
         );
         if (!wasBlocked) {
-          await ServerConversationService.addMessage(conversationId, {
-            role: "assistant",
-            content: text,
-          });
+          await ConversationOwnershipService.addMessage(
+            session.user.id,
+            conversationId,
+            {
+              role: "assistant",
+              content: text,
+            },
+          );
         }
       },
     });
@@ -100,10 +108,9 @@ export async function POST(req: Request) {
       stream: toUIMessageStream({ stream: result.stream }),
     });
   } catch (error) {
-    console.error("Chat error:", error);
-    return Response.json(
-      { error: "An error occurred while processing the request." },
-      { status: 500 },
+    return handleConversationApiError(
+      error,
+      "An error occurred while processing the request.",
     );
   }
 }
