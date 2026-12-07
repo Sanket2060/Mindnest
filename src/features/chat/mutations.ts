@@ -1,10 +1,14 @@
 import { mutationOptions } from "@tanstack/react-query";
+import { ensureAppSession } from "@/features/auth/client/ensure-app-session";
 import { ConversationService } from "@/services/conversation";
 
 export const createConversation = () => {
   return mutationOptions({
     mutationKey: ["conversations", "create"],
-    mutationFn: (title?: string) => ConversationService.create(title),
+    mutationFn: async (title?: string) => {
+      await ensureAppSession();
+      return ConversationService.create(title);
+    },
   });
 };
 
