@@ -33,6 +33,14 @@ export type JournalWorkflowStartResult = JournalWorkflowSnapshot & {
   resumed: boolean;
 };
 
+export type JournalHistoryItem = {
+  id: string;
+  journalDate: string;
+  summary: string;
+  moodRating: JournalMoodRating;
+  completedAt: string;
+};
+
 export type GeneratedJournalReview = {
   summary: string;
   moodRating: JournalMoodRating;

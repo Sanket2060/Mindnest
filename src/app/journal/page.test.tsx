@@ -15,6 +15,7 @@ const authMocks = vi.hoisted(() => ({
   signInSocial: vi.fn(),
   signOut: vi.fn(),
 }));
+const historyMocks = vi.hoisted(() => ({ useJournalHistory: vi.fn() }));
 
 vi.mock("@/features/auth/client/auth-client", () => ({
   authClient: {
@@ -30,6 +31,10 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/features/journal/hooks/use-journal-session", () => ({
   useJournalSession: vi.fn(),
+}));
+
+vi.mock("@/features/journal/hooks/use-journal-history", () => ({
+  useJournalHistory: historyMocks.useJournalHistory,
 }));
 
 vi.mock("@/features/journal/speech-recognition/journal-provider", async () => {
@@ -122,6 +127,20 @@ describe("JournalPage start and resume states", () => {
     authMocks.useSession.mockReturnValue({
       data: { user: { id: "registered-user" } },
       isPending: false,
+    });
+    historyMocks.useJournalHistory.mockReturnValue({
+      history: [],
+      isLoadingHistory: false,
+      historyError: null,
+      retryHistory: vi.fn(),
+      refreshHistory: vi.fn(),
+      selectedJournalId: null,
+      selectedJournal: null,
+      isLoadingSelectedJournal: false,
+      selectedJournalError: null,
+      retrySelectedJournal: vi.fn(),
+      selectJournal: vi.fn(),
+      clearSelection: vi.fn(),
     });
     delete window.SpeechRecognition;
     delete window.webkitSpeechRecognition;
@@ -448,7 +467,7 @@ describe("JournalPage start and resume states", () => {
     render(<JournalPage />);
 
     expect(
-      screen.getByRole("heading", { name: "Today's journal is saved" }),
+      screen.getByRole("heading", { name: "Journal for December 1, 2026" }),
     ).toBeInTheDocument();
   });
 });

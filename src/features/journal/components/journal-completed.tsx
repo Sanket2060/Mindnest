@@ -27,11 +27,11 @@ export function JournalCompleted({ snapshot }: JournalCompletedProps) {
           Saved safely
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-          Today&apos;s journal is saved
+          Journal for {journalDate}
         </h1>
         <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-          Your reflection is complete. You can read it here whenever you need to
-          revisit the day.
+          This reflection is complete and ready whenever you want to revisit the
+          day.
         </p>
       </div>
 

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { journalAnswers, journals, users } from "@/db/schema";
 import type { Journal, JournalAnswer } from "@/db/schema";
@@ -54,6 +54,15 @@ export const JournalRepository = {
       .limit(1);
 
     return journal ?? null;
+  },
+
+  async listCompletedByUser(userId: string, limit = 50): Promise<Journal[]> {
+    return db
+      .select()
+      .from(journals)
+      .where(and(eq(journals.userId, userId), eq(journals.status, "completed")))
+      .orderBy(desc(journals.journalDate), desc(journals.completedAt))
+      .limit(limit);
   },
 
   async findPendingAccountSaveJournals(userId: string): Promise<Journal[]> {

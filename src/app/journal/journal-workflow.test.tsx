@@ -171,7 +171,9 @@ describe("complete journal workflow", () => {
     await user.click(screen.getByRole("radio", { name: "Great" }));
     await user.click(screen.getByRole("button", { name: "Save journal" }));
 
-    await screen.findByRole("heading", { name: "Today's journal is saved" });
+    await screen.findByRole("heading", {
+      name: "Journal for December 2, 2026",
+    });
     expect(
       screen.getByText("I stayed present and ended the day grateful."),
     ).toBeInTheDocument();

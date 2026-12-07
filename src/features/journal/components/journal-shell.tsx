@@ -3,6 +3,7 @@ import { CalendarDays, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoutButton } from "@/features/auth/components/logout-button";
 import { JournalHistorySidebar } from "@/features/journal/components/journal-history-sidebar";
+import type { JournalHistoryItem } from "@/features/journal/types";
 
 type JournalShellProps = {
   children: ReactNode;
@@ -14,6 +15,13 @@ type JournalShellProps = {
   onOpenHistoryAction: () => void;
   onCloseHistoryAction: () => void;
   onOpenTodayAction: () => void;
+  history?: JournalHistoryItem[];
+  historyEnabled?: boolean;
+  isLoadingHistory?: boolean;
+  historyErrorMessage?: string | null;
+  selectedJournalId?: string | null;
+  onSelectJournalAction?: (journalId: string) => void;
+  onRetryHistoryAction?: () => void;
 };
 
 export function JournalShell({
@@ -26,6 +34,13 @@ export function JournalShell({
   onOpenHistoryAction,
   onCloseHistoryAction,
   onOpenTodayAction,
+  history = [],
+  historyEnabled = false,
+  isLoadingHistory = false,
+  historyErrorMessage = null,
+  selectedJournalId = null,
+  onSelectJournalAction = () => undefined,
+  onRetryHistoryAction = () => undefined,
 }: JournalShellProps) {
   return (
     <div
@@ -38,6 +53,13 @@ export function JournalShell({
         onCloseAction={onCloseHistoryAction}
         onOpenTodayAction={onOpenTodayAction}
         isOpeningToday={isOpeningToday}
+        history={history}
+        historyEnabled={historyEnabled}
+        isLoadingHistory={isLoadingHistory}
+        historyErrorMessage={historyErrorMessage}
+        selectedJournalId={selectedJournalId}
+        onSelectJournalAction={onSelectJournalAction}
+        onRetryHistoryAction={onRetryHistoryAction}
       />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

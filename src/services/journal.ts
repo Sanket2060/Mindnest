@@ -1,5 +1,6 @@
 import axios from "axios";
 import type {
+  JournalHistoryItem,
   JournalWorkflowSnapshot,
   JournalWorkflowStartResult,
 } from "@/features/journal/types";
@@ -142,6 +143,18 @@ export class JournalService {
   static prepareAccountSave(journalId: string, input: CompleteJournalInput) {
     return journalRequest<{ journalId: string; prepared: true }>(() =>
       apiClient.post(`${this.BASE_PATH}/${journalId}/account-save`, input),
+    );
+  }
+
+  static listHistory() {
+    return journalRequest<{ history: JournalHistoryItem[] }>(() =>
+      apiClient.get(`${this.BASE_PATH}/history`),
+    );
+  }
+
+  static getCompleted(journalId: string) {
+    return journalRequest<JournalWorkflowSnapshot>(() =>
+      apiClient.get(`${this.BASE_PATH}/${journalId}`),
     );
   }
 }

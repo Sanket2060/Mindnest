@@ -28,7 +28,7 @@ describe("JournalCompleted", () => {
     render(<JournalCompleted snapshot={completedSnapshot} />);
 
     expect(
-      screen.getByRole("heading", { name: "Today's journal is saved" }),
+      screen.getByRole("heading", { name: "Journal for December 2, 2026" }),
     ).toBeInTheDocument();
     expect(
       screen.getByText(completedSnapshot.journal.summary ?? ""),

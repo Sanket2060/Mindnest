@@ -21,6 +21,7 @@ import { JournalShell } from "@/features/journal/components/journal-shell";
 import { JournalWelcome } from "@/features/journal/components/journal-welcome";
 import { QuestionSpeechControl } from "@/features/journal/components/question-speech-control";
 import { useQuestionSpeech } from "@/features/journal/hooks/use-question-speech";
+import { useJournalHistory } from "@/features/journal/hooks/use-journal-history";
 import { useJournalSession } from "@/features/journal/hooks/use-journal-session";
 import { useSpeechRecognition } from "@/features/journal/hooks/use-speech-recognition";
 import type { CompleteJournalInput } from "@/features/journal/validation";
@@ -69,6 +70,20 @@ function JournalPage() {
     !(authSession.user as typeof authSession.user & { isAnonymous?: boolean })
       .isAnonymous,
   );
+  const {
+    history,
+    isLoadingHistory,
+    historyError,
+    retryHistory,
+    refreshHistory,
+    selectedJournalId,
+    selectedJournal,
+    isLoadingSelectedJournal,
+    selectedJournalError,
+    retrySelectedJournal,
+    selectJournal,
+    clearSelection,
+  } = useJournalHistory(isRegisteredUser);
   const oauthReturnKind = useMemo(() => {
     if (typeof window === "undefined") return null;
 
@@ -250,10 +265,16 @@ function JournalPage() {
   };
 
   const handleOpenToday = () => {
+    clearSelection();
     if (!snapshot) {
       void start().catch(() => undefined);
     }
-    closeHistory();
+    setMobileHistoryOpen(false);
+  };
+
+  const handleSelectHistoryJournal = (journalId: string) => {
+    selectJournal(journalId);
+    setMobileHistoryOpen(false);
   };
 
   const clearOAuthReturnState = useCallback(() => {
@@ -357,18 +378,52 @@ function JournalPage() {
     }).catch(() => undefined);
   }, [isRegisteredUser, oauthReturnKind, saveCompletedJournal, snapshot]);
 
+  useEffect(() => {
+    if (isRegisteredUser && snapshot?.stage === "completed") {
+      void refreshHistory();
+    }
+  }, [isRegisteredUser, refreshHistory, snapshot?.stage]);
+
   return (
     <JournalShell
       today={today}
-      hasJournal={Boolean(snapshot)}
+      hasJournal={Boolean(snapshot || selectedJournal)}
       mobileHistoryOpen={mobileHistoryOpen}
       desktopHistoryOpen={desktopHistoryOpen}
       isOpeningToday={isStarting}
       onOpenHistoryAction={openHistory}
       onCloseHistoryAction={closeHistory}
       onOpenTodayAction={handleOpenToday}
+      history={history}
+      historyEnabled={isRegisteredUser}
+      isLoadingHistory={isLoadingHistory}
+      historyErrorMessage={
+        historyError ? "We couldn’t load your journal history." : null
+      }
+      selectedJournalId={selectedJournalId}
+      onSelectJournalAction={handleSelectHistoryJournal}
+      onRetryHistoryAction={() => void retryHistory()}
     >
-      {isStarting && !snapshot ? (
+      {selectedJournalId && isLoadingSelectedJournal ? (
+        <JournalLoading />
+      ) : selectedJournalId && selectedJournalError ? (
+        <section className="w-full max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm">
+          <h1 className="text-lg font-semibold">Couldn’t open this journal</h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            It may have moved, or your session may have expired.
+          </p>
+          <div className="mt-5 flex justify-center gap-2">
+            <Button type="button" variant="outline" onClick={handleOpenToday}>
+              Back to today
+            </Button>
+            <Button type="button" onClick={() => void retrySelectedJournal()}>
+              Try again
+            </Button>
+          </div>
+        </section>
+      ) : selectedJournal ? (
+        <JournalCompleted snapshot={selectedJournal} />
+      ) : isStarting && !snapshot ? (
         <JournalLoading />
       ) : snapshot?.stage === "answering" && snapshot.currentQuestion ? (
         <section className="flex max-h-full w-full max-w-3xl flex-col">

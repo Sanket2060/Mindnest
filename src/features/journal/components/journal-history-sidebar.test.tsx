@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("JournalHistorySidebar", () => {
-  it("keeps journal history independent and empty", () => {
+  it("keeps history private for a guest", () => {
     render(
       <JournalHistorySidebar
         mobileOpen={false}
@@ -24,10 +24,45 @@ describe("JournalHistorySidebar", () => {
     expect(screen.getByLabelText("Journal history")).toBeInTheDocument();
     expect(screen.getByText("Journal history")).toBeInTheDocument();
     expect(
-      screen.getByText(/separate history routes are added/i),
+      screen.getByText(/sign in when you save a journal/i),
     ).toBeInTheDocument();
     expect(screen.queryByText(/chat history/i)).not.toBeInTheDocument();
     expect(screen.getByText("One reflection each UTC day")).toBeInTheDocument();
+  });
+
+  it("lists completed journals and opens a selected entry", async () => {
+    const user = userEvent.setup();
+    const onSelectJournalAction = vi.fn();
+    render(
+      <JournalHistorySidebar
+        mobileOpen={false}
+        desktopOpen
+        onCloseAction={vi.fn()}
+        onOpenTodayAction={vi.fn()}
+        isOpeningToday={false}
+        historyEnabled
+        history={[
+          {
+            id: "journal-id",
+            journalDate: "2026-12-06",
+            summary: "A calm and thoughtful day.",
+            moodRating: 4,
+            completedAt: "2026-12-06T12:00:00.000Z",
+          },
+        ]}
+        selectedJournalId="journal-id"
+        onSelectJournalAction={onSelectJournalAction}
+      />,
+    );
+
+    expect(screen.getByText("Dec 6, 2026")).toBeInTheDocument();
+    expect(screen.getByText("A calm and thoughtful day.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Mood: Good")).toBeInTheDocument();
+    const entry = screen.getByRole("button", { name: /Dec 6, 2026/i });
+    expect(entry).toHaveAttribute("aria-current", "page");
+
+    await user.click(entry);
+    expect(onSelectJournalAction).toHaveBeenCalledWith("journal-id");
   });
 
   it("does not leave a closed mobile sidebar focusable", () => {
