@@ -115,7 +115,7 @@
   padding: 0 22px;
 }
 .hero h1 {
-  font-size: clamp(32px, min(5.1vw, 7.6dvh), 80px);
+  font-size: clamp(30px, min(4.7vw, 6.9dvh), 72px);
   font-weight: 600;
   line-height: 1.04;
   letter-spacing: -0.035em;
@@ -123,7 +123,7 @@
   color: #191b19;
 }
 .subtitle {
-  font-size: clamp(14px, min(1.55vw, 2.4dvh), 23px);
+  font-size: clamp(14px, min(1.4vw, 2.2dvh), 21px);
   font-weight: 400;
   line-height: 1.28;
   color: #41424a;

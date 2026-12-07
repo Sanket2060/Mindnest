@@ -61,7 +61,11 @@ export function MindnestLanding() {
   }, [panel]);
 
   return (
-    <main className={styles.landing} id="home">
+    <section
+      className={styles.landing}
+      id="home"
+      aria-label="Welcome to Mindnest"
+    >
       <header ref={navbar} className={styles.navbar}>
         <Link href="/" className={styles.brand} aria-label="Mindnest home">
           mindnest<span>.</span>
@@ -260,6 +264,6 @@ export function MindnestLanding() {
           Start journaling <ArrowRight size={20} />
         </Link>
       </dialog>
-    </main>
+    </section>
   );
 }
