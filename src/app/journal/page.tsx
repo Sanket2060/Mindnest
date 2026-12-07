@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { ArrowRight, LoaderCircle, Mic, MicOff } from "lucide-react";
@@ -22,11 +23,6 @@ import { QuestionSpeechControl } from "@/features/journal/components/question-sp
 import { useQuestionSpeech } from "@/features/journal/hooks/use-question-speech";
 import { useJournalSession } from "@/features/journal/hooks/use-journal-session";
 import { useSpeechRecognition } from "@/features/journal/hooks/use-speech-recognition";
-import {
-  clearPendingJournalSave,
-  readPendingJournalSave,
-  storePendingJournalSave,
-} from "@/features/journal/pending-journal-save";
 import type { CompleteJournalInput } from "@/features/journal/validation";
 
 function formatRecordingDuration(durationMs: number) {
@@ -53,6 +49,10 @@ function JournalPage() {
     retryCompletion,
     isCompleting,
     completionErrorMessage,
+    prepareAccountSave,
+    retryAccountSave,
+    isPreparingAccountSave,
+    accountSaveErrorMessage,
   } = useJournalSession();
   const { data: authSession, isPending: isSessionPending } =
     authClient.useSession();
@@ -62,30 +62,35 @@ function JournalPage() {
   const [entryError, setEntryError] = useState<string | null>(null);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [authDialogError, setAuthDialogError] = useState<string | null>(null);
+  const oauthResumeAttemptedRef = useRef(false);
+  const oauthCompletionAttemptedRef = useRef(false);
   const isRegisteredUser = Boolean(
     authSession?.user &&
     !(authSession.user as typeof authSession.user & { isAnonymous?: boolean })
       .isAnonymous,
   );
-  const restoredReviewInput = useMemo(() => {
-    if (snapshot?.stage !== "review" || typeof window === "undefined") {
-      return null;
-    }
+  const oauthReturnKind = useMemo(() => {
+    if (typeof window === "undefined") return null;
 
-    return readPendingJournalSave(snapshot.journal.id)?.input ?? null;
-  }, [snapshot]);
+    const searchParams = new URLSearchParams(window.location.search);
+    if (searchParams.get("save") === "pending") return "pending-save";
+    if (searchParams.get("auth") === "failed") return "failed";
+    return null;
+  }, []);
   const oauthReturnError = useMemo(() => {
-    if (snapshot?.stage !== "review" || typeof window === "undefined") {
+    if (
+      snapshot?.stage !== "review" ||
+      typeof window === "undefined" ||
+      oauthReturnKind !== "failed"
+    ) {
       return null;
     }
 
     const searchParams = new URLSearchParams(window.location.search);
-    if (searchParams.get("auth") !== "failed") return null;
-
     return searchParams.get("error") === "access_denied"
       ? "Google sign-in was cancelled. Your journal is still here."
       : "Google sign-in did not finish. Your journal is still here, so you can try again.";
-  }, [snapshot]);
+  }, [oauthReturnKind, snapshot]);
   const questionKey = snapshot?.currentQuestion
     ? `${snapshot.journal.id}:${snapshot.currentQuestion.number}`
     : "no-active-question";
@@ -251,18 +256,17 @@ function JournalPage() {
     closeHistory();
   };
 
-  const clearPendingSaveState = useCallback(() => {
-    clearPendingJournalSave();
+  const clearOAuthReturnState = useCallback(() => {
     window.history.replaceState(null, "", "/journal");
   }, []);
 
   const saveCompletedJournal = useCallback(
     (input: CompleteJournalInput) =>
       completeJournal(input).then((result) => {
-        clearPendingSaveState();
+        clearOAuthReturnState();
         return result;
       }),
-    [clearPendingSaveState, completeJournal],
+    [clearOAuthReturnState, completeJournal],
   );
 
   const handleSaveJournal = useCallback(
@@ -273,16 +277,22 @@ function JournalPage() {
         return saveCompletedJournal(input).then(() => undefined);
       }
 
-      storePendingJournalSave({ journalId: snapshot.journal.id, input });
       setAuthDialogError(
         isSessionPending
           ? "We are still checking your sign-in. You can continue with Google in a moment."
           : null,
       );
-      setAuthDialogOpen(true);
-      return Promise.resolve();
+      return prepareAccountSave(input).then(() => {
+        setAuthDialogOpen(true);
+      });
     },
-    [isRegisteredUser, isSessionPending, saveCompletedJournal, snapshot],
+    [
+      isRegisteredUser,
+      isSessionPending,
+      prepareAccountSave,
+      saveCompletedJournal,
+      snapshot,
+    ],
   );
 
   const handleAuthDialogOpenChange = useCallback((open: boolean) => {
@@ -296,13 +306,56 @@ function JournalPage() {
     }
   }, []);
 
-  const handleRetryCompletion = useCallback(
-    () =>
-      retryCompletion().then(() => {
-        clearPendingSaveState();
-      }),
-    [clearPendingSaveState, retryCompletion],
-  );
+  const handleRetryCompletion = useCallback(() => {
+    if (isRegisteredUser) {
+      return retryCompletion().then(() => {
+        clearOAuthReturnState();
+      });
+    }
+
+    return retryAccountSave().then(() => {
+      setAuthDialogOpen(true);
+    });
+  }, [
+    clearOAuthReturnState,
+    isRegisteredUser,
+    retryAccountSave,
+    retryCompletion,
+  ]);
+
+  useEffect(() => {
+    if (
+      !oauthReturnKind ||
+      snapshot ||
+      isStarting ||
+      isSessionPending ||
+      oauthResumeAttemptedRef.current
+    ) {
+      return;
+    }
+
+    oauthResumeAttemptedRef.current = true;
+    void start().catch(() => undefined);
+  }, [isSessionPending, isStarting, oauthReturnKind, snapshot, start]);
+
+  useEffect(() => {
+    if (
+      oauthReturnKind !== "pending-save" ||
+      !isRegisteredUser ||
+      snapshot?.stage !== "review" ||
+      !snapshot.journal.summary ||
+      !snapshot.journal.moodRating ||
+      oauthCompletionAttemptedRef.current
+    ) {
+      return;
+    }
+
+    oauthCompletionAttemptedRef.current = true;
+    void saveCompletedJournal({
+      summary: snapshot.journal.summary,
+      moodRating: snapshot.journal.moodRating,
+    }).catch(() => undefined);
+  }, [isRegisteredUser, oauthReturnKind, saveCompletedJournal, snapshot]);
 
   return (
     <JournalShell
@@ -541,10 +594,11 @@ function JournalPage() {
           key={`${snapshot.journal.id}:${snapshot.journal.summary}:${snapshot.journal.moodRating}`}
           snapshot={snapshot}
           onSaveAction={handleSaveJournal}
-          isSaving={isCompleting}
-          completionErrorMessage={completionErrorMessage}
+          completionErrorMessage={
+            isRegisteredUser ? completionErrorMessage : accountSaveErrorMessage
+          }
           onRetryAction={handleRetryCompletion}
-          restoredInput={restoredReviewInput}
+          isSaving={isCompleting || isPreparingAccountSave}
         />
       ) : snapshot?.stage === "completed" ? (
         <JournalCompleted snapshot={snapshot} />
@@ -568,7 +622,6 @@ function JournalPage() {
         callbackURL="/journal?save=pending"
         errorCallbackURL="/journal?auth=failed"
         errorMessage={authDialogError ?? oauthReturnError}
-        signInEnabled={false}
       />
     </JournalShell>
   );

@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
   completeJournalMutation,
+  prepareJournalAccountSaveMutation,
   startOrResumeJournalMutation,
   submitJournalAnswerMutation,
 } from "@/features/journal/mutations";
@@ -16,12 +17,6 @@ import type {
   SubmitJournalAnswerInput,
 } from "@/features/journal/validation";
 import { JournalApiError, toJournalApiError } from "@/services/journal";
-
-export const JOURNAL_SESSION_DATE_KEY = "serenity:journal-session-date";
-
-export function getCurrentUtcDate() {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export function getJournalStartErrorMessage(error: JournalApiError) {
   switch (error.code) {
@@ -70,7 +65,6 @@ export function useJournalSession() {
   const [snapshot, setSnapshot] = useState<JournalWorkflowSnapshot | null>(
     null,
   );
-  const checkedMarkerRef = useRef(false);
   //to send the start or resume request just once without repeatition
   const activeRequestRef = useRef<Promise<JournalWorkflowStartResult> | null>(
     null,
@@ -90,6 +84,14 @@ export function useJournalSession() {
     journalId: string;
     input: CompleteJournalInput;
   } | null>(null);
+  const activeAccountSaveRequestRef = useRef<Promise<{
+    journalId: string;
+    prepared: true;
+  }> | null>(null);
+  const lastAccountSaveRequestRef = useRef<{
+    journalId: string;
+    input: CompleteJournalInput;
+  } | null>(null);
   const startMutation = useMutation(startOrResumeJournalMutation());
   const { mutateAsync, reset } = startMutation;
   const answerMutation = useMutation(submitJournalAnswerMutation());
@@ -97,6 +99,9 @@ export function useJournalSession() {
   const completionMutation = useMutation(completeJournalMutation());
   const { mutateAsync: mutateCompletionAsync, reset: resetCompletion } =
     completionMutation;
+  const accountSaveMutation = useMutation(prepareJournalAccountSaveMutation());
+  const { mutateAsync: mutateAccountSaveAsync, reset: resetAccountSave } =
+    accountSaveMutation;
 
   const start = useCallback(() => {
     if (activeRequestRef.current) {
@@ -104,13 +109,9 @@ export function useJournalSession() {
     }
 
     reset();
-    const request = mutateAsync() //calls the mutation to start or resume the journal and sets the snapshot and localStorage marker on success
+    const request = mutateAsync()
       .then((result) => {
         setSnapshot(result);
-        window.localStorage.setItem(
-          JOURNAL_SESSION_DATE_KEY,
-          getCurrentUtcDate(),
-        );
         return result;
       })
       .finally(() => {
@@ -234,21 +235,53 @@ export function useJournalSession() {
     return executeCompletionRequest(lastCompletionRequestRef.current);
   }, [executeCompletionRequest]);
 
-  useEffect(() => {
-    if (checkedMarkerRef.current) {
-      return;
-    }
-    checkedMarkerRef.current = true; //watching if the marker has been checked to avoid multiple calls to start() on re-renders
+  const executeAccountSaveRequest = useCallback(
+    (requestInput: { journalId: string; input: CompleteJournalInput }) => {
+      if (activeAccountSaveRequestRef.current) {
+        return activeAccountSaveRequestRef.current;
+      }
 
-    const marker = window.localStorage.getItem(JOURNAL_SESSION_DATE_KEY);
-    const today = getCurrentUtcDate();
+      resetAccountSave();
+      const request = mutateAccountSaveAsync(requestInput).finally(() => {
+        activeAccountSaveRequestRef.current = null;
+      });
 
-    if (marker === today) {
-      void start().catch(() => undefined);
-    } else if (marker !== null) {
-      window.localStorage.removeItem(JOURNAL_SESSION_DATE_KEY);
+      activeAccountSaveRequestRef.current = request;
+      return request;
+    },
+    [mutateAccountSaveAsync, resetAccountSave],
+  );
+
+  const prepareAccountSave = useCallback(
+    (input: CompleteJournalInput) => {
+      if (!snapshot || snapshot.stage !== "review") {
+        return Promise.reject(
+          new JournalApiError("This journal is not ready to save.", {
+            code: "JOURNAL_CONFLICT",
+            status: 409,
+          }),
+        );
+      }
+
+      const requestInput = { journalId: snapshot.journal.id, input };
+      lastAccountSaveRequestRef.current = requestInput;
+      return executeAccountSaveRequest(requestInput);
+    },
+    [executeAccountSaveRequest, snapshot],
+  );
+
+  const retryAccountSave = useCallback(() => {
+    if (!lastAccountSaveRequestRef.current) {
+      return Promise.reject(
+        new JournalApiError("There is no account save to retry.", {
+          code: "JOURNAL_CONFLICT",
+          status: 409,
+        }),
+      );
     }
-  }, [start]);
+
+    return executeAccountSaveRequest(lastAccountSaveRequestRef.current);
+  }, [executeAccountSaveRequest]);
 
   const error = startMutation.error
     ? toJournalApiError(startMutation.error)
@@ -274,6 +307,16 @@ export function useJournalSession() {
         : null,
     [completionError],
   );
+  const accountSaveError = accountSaveMutation.error
+    ? toJournalApiError(accountSaveMutation.error)
+    : null;
+  const accountSaveErrorMessage = useMemo(
+    () =>
+      accountSaveError
+        ? getJournalCompletionErrorMessage(accountSaveError)
+        : null,
+    [accountSaveError],
+  );
 
   return {
     snapshot,
@@ -292,5 +335,10 @@ export function useJournalSession() {
     isCompleting: completionMutation.isPending,
     completionError,
     completionErrorMessage,
+    prepareAccountSave,
+    retryAccountSave,
+    isPreparingAccountSave: accountSaveMutation.isPending,
+    accountSaveError,
+    accountSaveErrorMessage,
   };
 }

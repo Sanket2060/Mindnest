@@ -105,24 +105,6 @@ describe("JournalReview", () => {
     expect(onRetryAction).toHaveBeenCalledOnce();
   });
 
-  it("restores a pending review after returning from authentication", () => {
-    render(
-      <JournalReview
-        snapshot={reviewSnapshot}
-        onSaveAction={vi.fn()}
-        restoredInput={{
-          summary: "My edited summary survived the redirect.",
-          moodRating: 2,
-        }}
-      />,
-    );
-
-    expect(screen.getByLabelText("Your day in a few words")).toHaveValue(
-      "My edited summary survived the redirect.",
-    );
-    expect(screen.getByRole("radio", { name: "Low" })).toBeChecked();
-  });
-
   it("locks editing while the completion request is pending", () => {
     render(
       <JournalReview

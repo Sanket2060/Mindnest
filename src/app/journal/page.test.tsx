@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import JournalPage from "@/app/journal/page";
@@ -72,6 +72,18 @@ const completeJournal = vi.fn(() =>
 const retryCompletion = vi.fn(() =>
   Promise.resolve({ ...answeringSnapshot, stage: "completed" as const }),
 );
+const prepareAccountSave = vi.fn(() =>
+  Promise.resolve({
+    journalId: answeringSnapshot.journal.id,
+    prepared: true as const,
+  }),
+);
+const retryAccountSave = vi.fn(() =>
+  Promise.resolve({
+    journalId: answeringSnapshot.journal.id,
+    prepared: true as const,
+  }),
+);
 
 function mockSession(
   overrides: Partial<ReturnType<typeof useJournalSession>> = {},
@@ -93,6 +105,11 @@ function mockSession(
     isCompleting: false,
     completionError: null,
     completionErrorMessage: null,
+    prepareAccountSave,
+    retryAccountSave,
+    isPreparingAccountSave: false,
+    accountSaveError: null,
+    accountSaveErrorMessage: null,
     ...overrides,
   });
 }
@@ -114,6 +131,8 @@ describe("JournalPage start and resume states", () => {
     retryAnswer.mockClear();
     completeJournal.mockClear();
     retryCompletion.mockClear();
+    prepareAccountSave.mockClear();
+    retryAccountSave.mockClear();
     mockSession();
   });
 
@@ -351,9 +370,12 @@ describe("JournalPage start and resume states", () => {
     ).toBeInTheDocument();
   });
 
-  it("preserves a guest draft without offering an unsafe sign-in", async () => {
+  it("prepares a guest journal on the server before offering Google sign-in", async () => {
     const user = userEvent.setup();
-    authMocks.useSession.mockReturnValue({ data: null, isPending: false });
+    authMocks.useSession.mockReturnValue({
+      data: { user: { id: "anonymous-user", isAnonymous: true } },
+      isPending: false,
+    });
     mockSession({
       snapshot: {
         ...answeringSnapshot,
@@ -369,53 +391,56 @@ describe("JournalPage start and resume states", () => {
 
     await user.click(screen.getByRole("button", { name: "Save journal" }));
 
+    expect(prepareAccountSave).toHaveBeenCalledWith({
+      summary: "A thoughtful day.",
+      moodRating: 4,
+    });
     expect(
-      screen.getByRole("heading", {
-        name: "Your journal is still a guest draft",
+      await screen.findByRole("heading", {
+        name: "Sign in to save your journal",
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Account saving coming soon" }),
-    ).toBeDisabled();
-    expect(
-      screen.queryByRole("button", { name: "Continue with Google" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: "Continue with Google" }),
+    ).toBeEnabled();
     expect(completeJournal).not.toHaveBeenCalled();
-    expect(
-      window.sessionStorage.getItem("serenity:pending-journal-save"),
-    ).toContain("A thoughtful day.");
-    expect(
-      window.localStorage.getItem("serenity:pending-journal-save"),
-    ).toBeNull();
+    expect(window.sessionStorage).toHaveLength(0);
+    expect(window.localStorage).toHaveLength(0);
   });
 
-  it("does not complete a guest journal after Google returns a registered session", async () => {
+  it("completes the transferred journal from its server-stored review", async () => {
     const reviewSnapshot: JournalWorkflowSnapshot = {
       ...answeringSnapshot,
       stage: "review",
       journal: {
         ...answeringSnapshot.journal,
-        summary: "Server-generated summary.",
-        moodRating: 3,
+        summary: "My server-stored edit.",
+        moodRating: 5,
       },
     };
-    window.sessionStorage.setItem(
-      "serenity:pending-journal-save",
-      JSON.stringify({
-        journalId: reviewSnapshot.journal.id,
-        input: { summary: "My preserved edit.", moodRating: 5 },
-      }),
-    );
     window.history.replaceState(null, "", "/journal?save=pending");
     mockSession({ snapshot: reviewSnapshot });
 
     render(<JournalPage />);
 
-    expect(completeJournal).not.toHaveBeenCalled();
-    expect(
-      window.sessionStorage.getItem("serenity:pending-journal-save"),
-    ).toContain("My preserved edit.");
-    expect(window.location.search).toBe("?save=pending");
+    await waitFor(() =>
+      expect(completeJournal).toHaveBeenCalledWith({
+        summary: "My server-stored edit.",
+        moodRating: 5,
+      }),
+    );
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(window.sessionStorage).toHaveLength(0);
+    expect(window.localStorage).toHaveLength(0);
+  });
+
+  it("resumes the server-owned journal after returning from Google", async () => {
+    window.history.replaceState(null, "", "/journal?save=pending");
+    mockSession({ snapshot: null });
+
+    render(<JournalPage />);
+
+    await waitFor(() => expect(start).toHaveBeenCalledOnce());
   });
 
   it("recognizes a resumed completed snapshot", () => {

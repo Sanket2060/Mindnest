@@ -4,10 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  JOURNAL_SESSION_DATE_KEY,
-  useJournalSession,
-} from "@/features/journal/hooks/use-journal-session";
+import { useJournalSession } from "@/features/journal/hooks/use-journal-session";
 import type {
   JournalWorkflowSnapshot,
   JournalWorkflowStartResult,
@@ -29,6 +26,7 @@ vi.mock("@/services/journal", async (importOriginal) => {
       startOrResume: vi.fn(),
       submitAnswer: vi.fn(),
       complete: vi.fn(),
+      prepareAccountSave: vi.fn(),
     },
   };
 });
@@ -111,6 +109,7 @@ describe("useJournalSession", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-12-01T08:00:00.000Z"));
     window.localStorage.clear();
+    window.sessionStorage.clear();
     authMocks.ensureJournalSession.mockReset();
     authMocks.ensureJournalSession.mockResolvedValue({
       userId: "registered-user-id",
@@ -123,19 +122,24 @@ describe("useJournalSession", () => {
     vi.mocked(JournalService.submitAnswer).mockResolvedValue(nextSnapshot);
     vi.mocked(JournalService.complete).mockReset();
     vi.mocked(JournalService.complete).mockResolvedValue(completedSnapshot);
+    vi.mocked(JournalService.prepareAccountSave).mockReset();
+    vi.mocked(JournalService.prepareAccountSave).mockResolvedValue({
+      journalId: reviewSnapshot.journal.id,
+      prepared: true,
+    });
   });
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it("does not create or resume a journal without today's marker", () => {
+  it("does not create or resume a journal until start is requested", () => {
     renderHook(() => useJournalSession(), { wrapper: createWrapper() });
 
     expect(JournalService.startOrResume).not.toHaveBeenCalled();
   });
 
-  it("starts a journal and stores today's UTC marker", async () => {
+  it("starts a journal without writing browser storage", async () => {
     const { result } = renderHook(() => useJournalSession(), {
       wrapper: createWrapper(),
     });
@@ -143,29 +147,8 @@ describe("useJournalSession", () => {
     await act(() => result.current.start());
 
     expect(result.current.snapshot).toEqual(snapshot);
-    expect(window.localStorage.getItem(JOURNAL_SESSION_DATE_KEY)).toBe(
-      "2026-12-01",
-    );
-  });
-
-  it("automatically resumes when today's marker exists", async () => {
-    window.localStorage.setItem(JOURNAL_SESSION_DATE_KEY, "2026-12-01");
-
-    const { result } = renderHook(() => useJournalSession(), {
-      wrapper: createWrapper(),
-    });
-
-    await waitFor(() => expect(result.current.snapshot).toEqual(snapshot));
-    expect(JournalService.startOrResume).toHaveBeenCalledOnce();
-  });
-
-  it("ignores and removes an expired marker", () => {
-    window.localStorage.setItem(JOURNAL_SESSION_DATE_KEY, "2026-11-30");
-
-    renderHook(() => useJournalSession(), { wrapper: createWrapper() });
-
-    expect(JournalService.startOrResume).not.toHaveBeenCalled();
-    expect(window.localStorage.getItem(JOURNAL_SESSION_DATE_KEY)).toBeNull();
+    expect(window.localStorage).toHaveLength(0);
+    expect(window.sessionStorage).toHaveLength(0);
   });
 
   it("shows a friendly error and allows a retry", async () => {
@@ -294,6 +277,24 @@ describe("useJournalSession", () => {
       input,
     );
     expect(result.current.snapshot).toEqual(completedSnapshot);
+  });
+
+  it("prepares the exact edited review for server-side account linking", async () => {
+    vi.mocked(JournalService.startOrResume).mockResolvedValue(reviewSnapshot);
+    const { result } = renderHook(() => useJournalSession(), {
+      wrapper: createWrapper(),
+    });
+    await act(() => result.current.start());
+    const input = { summary: "My edited summary.", moodRating: 5 as const };
+
+    await act(() => result.current.prepareAccountSave(input));
+
+    expect(JournalService.prepareAccountSave).toHaveBeenCalledWith(
+      reviewSnapshot.journal.id,
+      input,
+    );
+    expect(window.localStorage).toHaveLength(0);
+    expect(window.sessionStorage).toHaveLength(0);
   });
 
   it("retries completion with the exact failed review", async () => {

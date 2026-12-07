@@ -18,7 +18,6 @@ type JournalReviewProps = {
   completionErrorMessage?: string | null;
   onRetryAction?: () => void | Promise<void>;
   isSaving?: boolean;
-  restoredInput?: CompleteJournalInput | null;
 };
 
 export function JournalReview({
@@ -27,13 +26,10 @@ export function JournalReview({
   completionErrorMessage = null,
   onRetryAction,
   isSaving = false,
-  restoredInput = null,
 }: JournalReviewProps) {
-  const [summary, setSummary] = useState(
-    restoredInput?.summary ?? snapshot.journal.summary ?? "",
-  );
+  const [summary, setSummary] = useState(snapshot.journal.summary ?? "");
   const [moodRating, setMoodRating] = useState<JournalMoodRating | null>(
-    restoredInput?.moodRating ?? snapshot.journal.moodRating,
+    snapshot.journal.moodRating,
   );
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [moodError, setMoodError] = useState<string | null>(null);

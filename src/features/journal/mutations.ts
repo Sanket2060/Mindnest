@@ -46,3 +46,15 @@ export const completeJournalMutation = () =>
       input: CompleteJournalInput;
     }) => JournalService.complete(journalId, input),
   });
+
+export const prepareJournalAccountSaveMutation = () =>
+  mutationOptions({
+    mutationKey: ["journals", "prepare-account-save"],
+    mutationFn: ({
+      journalId,
+      input,
+    }: {
+      journalId: string;
+      input: CompleteJournalInput;
+    }) => JournalService.prepareAccountSave(journalId, input),
+  });

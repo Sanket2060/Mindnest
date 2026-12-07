@@ -138,4 +138,10 @@ export class JournalService {
       apiClient.post(`${this.BASE_PATH}/${journalId}/complete`, input),
     );
   }
+
+  static prepareAccountSave(journalId: string, input: CompleteJournalInput) {
+    return journalRequest<{ journalId: string; prepared: true }>(() =>
+      apiClient.post(`${this.BASE_PATH}/${journalId}/account-save`, input),
+    );
+  }
 }
