@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getConversations } from "@/features/chat/queries";
 import { deleteConversation } from "@/features/chat/mutations";
+import { ConversationAccountPrompt } from "@/features/chat/components/conversation-account-prompt";
 
 interface SidebarProps {
   open: boolean;
@@ -81,6 +82,10 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             Journal
           </Button>
         </div>
+
+        <ConversationAccountPrompt
+          hasConversations={conversations.length > 0}
+        />
 
         <div className="flex-1 overflow-y-auto px-2 pb-4">
           {conversations.length === 0 ? (

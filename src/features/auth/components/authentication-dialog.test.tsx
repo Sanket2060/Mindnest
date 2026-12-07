@@ -56,6 +56,29 @@ describe("AuthenticationDialog", () => {
     expect(onOpenChangeAction.mock.calls[0]?.[0]).toBe(false);
   });
 
+  it("uses conversation-specific copy when saving guest chats", () => {
+    render(
+      <AuthenticationDialog
+        open
+        onOpenChangeAction={vi.fn()}
+        callbackURL="/?conversation=conversation-id"
+        errorCallbackURL="/?conversation=conversation-id&auth=failed"
+        purpose="conversations"
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Sign in to save your conversations",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "You can close this window and continue chatting as a guest.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("does not start Google sign-in when account saving is unavailable", async () => {
     const user = userEvent.setup();
     render(

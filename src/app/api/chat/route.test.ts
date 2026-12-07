@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   markCritical: vi.fn(),
   streamText: vi.fn(),
   convertToModelMessages: vi.fn(),
+  consumeRateLimit: vi.fn(),
+  rateLimitResponse: vi.fn(),
 }));
 
 vi.mock("@/features/auth/server/session", () => ({
@@ -30,6 +32,11 @@ vi.mock("@/features/chat/server/conversation-ownership-service", () => ({
     addMessage: mocks.addMessage,
     markCritical: mocks.markCritical,
   },
+}));
+
+vi.mock("@/features/chat/server/conversation-rate-limit", () => ({
+  consumeConversationAiRateLimit: mocks.consumeRateLimit,
+  conversationRateLimitResponse: mocks.rateLimitResponse,
 }));
 
 vi.mock("@ai-sdk/google", () => ({ google: vi.fn(() => "test-model") }));
@@ -77,6 +84,8 @@ describe("/api/chat", () => {
     mocks.convertToModelMessages.mockResolvedValue([]);
     mocks.addMessage.mockResolvedValue({ id: "message-id" });
     mocks.streamText.mockReturnValue({ stream: "model-stream" });
+    mocks.consumeRateLimit.mockReturnValue({ allowed: true });
+    mocks.rateLimitResponse.mockReturnValue(null);
   });
 
   it("rejects unauthenticated requests before reading conversation data", async () => {
@@ -96,6 +105,7 @@ describe("/api/chat", () => {
 
     expect(response.status).toBe(404);
     expect(mocks.get).toHaveBeenCalledWith(userId, conversationId);
+    expect(mocks.consumeRateLimit).not.toHaveBeenCalled();
     expect(mocks.addMessage).not.toHaveBeenCalled();
     expect(mocks.streamText).not.toHaveBeenCalled();
   });
@@ -106,6 +116,32 @@ describe("/api/chat", () => {
     const response = await POST(chatRequest());
 
     expect(response.status).toBe(403);
+    expect(mocks.consumeRateLimit).not.toHaveBeenCalled();
+    expect(mocks.addMessage).not.toHaveBeenCalled();
+    expect(mocks.streamText).not.toHaveBeenCalled();
+  });
+
+  it("rate limits by validated session identity before saving or invoking the model", async () => {
+    mocks.get.mockResolvedValue({ status: "active", messages: [] });
+    mocks.consumeRateLimit.mockReturnValue({
+      allowed: false,
+      retryAfterSeconds: 19,
+    });
+    mocks.rateLimitResponse.mockReturnValue(
+      Response.json(
+        { error: { code: "RATE_LIMITED" } },
+        { status: 429, headers: { "Retry-After": "19" } },
+      ),
+    );
+
+    const response = await POST(chatRequest());
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("19");
+    expect(mocks.consumeRateLimit).toHaveBeenCalledWith({
+      userId,
+      isAnonymous: true,
+    });
     expect(mocks.addMessage).not.toHaveBeenCalled();
     expect(mocks.streamText).not.toHaveBeenCalled();
   });
@@ -135,5 +171,20 @@ describe("/api/chat", () => {
       reason: "Immediate safety concern",
     });
     expect(mocks.markCritical).toHaveBeenCalledWith(userId, conversationId);
+  });
+
+  it("selects the registered-user rate limit from validated session metadata", async () => {
+    mocks.requireAuthSession.mockResolvedValue({
+      user: { id: userId, isAnonymous: false },
+      session: { id: "session-id" },
+    } as Awaited<ReturnType<typeof requireAuthSession>>);
+    mocks.get.mockResolvedValue({ status: "active", messages: [] });
+
+    await POST(chatRequest());
+
+    expect(mocks.consumeRateLimit).toHaveBeenCalledWith({
+      userId,
+      isAnonymous: false,
+    });
   });
 });

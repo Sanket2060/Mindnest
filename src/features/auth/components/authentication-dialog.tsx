@@ -13,6 +13,7 @@ type AuthenticationDialogProps = {
   errorCallbackURL: string;
   errorMessage?: string | null;
   signInEnabled?: boolean;
+  purpose?: "journal" | "conversations";
 };
 
 export function AuthenticationDialog({
@@ -22,7 +23,30 @@ export function AuthenticationDialog({
   errorCallbackURL,
   errorMessage = null,
   signInEnabled = true,
+  purpose = "journal",
 }: AuthenticationDialogProps) {
+  const isConversationSave = purpose === "conversations";
+  const eyebrow = isConversationSave
+    ? "Keep your conversations"
+    : signInEnabled
+      ? "One last step"
+      : "Guest journal";
+  const title = isConversationSave
+    ? "Sign in to save your conversations"
+    : signInEnabled
+      ? "Sign in to save your journal"
+      : "Your journal is still a guest draft";
+  const description = isConversationSave
+    ? "Continue with Google to move your guest conversations to your account and keep them available after signing in."
+    : signInEnabled
+      ? "Your answers are still here. Continue with Google to keep this journal with your account."
+      : "Your answers and review edits are still here. Securely moving this journal to a Google account is not available yet, so signing in from this screen is temporarily disabled.";
+  const footer = isConversationSave
+    ? "You can close this window and continue chatting as a guest."
+    : signInEnabled
+      ? "You can close this window and keep editing before trying again."
+      : "Close this window to keep editing your guest draft.";
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChangeAction}>
       <Dialog.Portal>
@@ -44,17 +68,13 @@ export function AuthenticationDialog({
             </Dialog.Close>
 
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-              {signInEnabled ? "One last step" : "Guest journal"}
+              {eyebrow}
             </p>
             <Dialog.Title className="mt-2 text-xl font-semibold tracking-tight">
-              {signInEnabled
-                ? "Sign in to save your journal"
-                : "Your journal is still a guest draft"}
+              {title}
             </Dialog.Title>
             <Dialog.Description className="mt-2 text-sm leading-6 text-muted-foreground">
-              {signInEnabled
-                ? "Your answers are still here. Continue with Google to keep this journal with your account."
-                : "Your answers and review edits are still here. Securely moving this journal to a Google account is not available yet, so signing in from this screen is temporarily disabled."}
+              {description}
             </Dialog.Description>
 
             <div className="mt-6">
@@ -72,9 +92,7 @@ export function AuthenticationDialog({
             </div>
 
             <p className="mt-1 text-center text-[11px] leading-5 text-muted-foreground">
-              {signInEnabled
-                ? "You can close this window and keep editing before trying again."
-                : "Close this window to keep editing your guest draft."}
+              {footer}
             </p>
           </Dialog.Popup>
         </Dialog.Viewport>

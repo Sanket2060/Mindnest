@@ -10,6 +10,10 @@ import { requireAuthSession } from "@/features/auth/server/session";
 import { handleConversationApiError } from "@/features/chat/server/conversation-api-response";
 import { ConversationOwnershipService } from "@/features/chat/server/conversation-ownership-service";
 import {
+  consumeConversationAiRateLimit,
+  conversationRateLimitResponse,
+} from "@/features/chat/server/conversation-rate-limit";
+import {
   validateChatRequest,
   extractUserMessage,
 } from "@/features/chat/server/validator";
@@ -50,6 +54,13 @@ export async function POST(req: Request) {
     if (!userMessage) {
       return Response.json({ error: "No user message found" }, { status: 400 });
     }
+
+    const rateLimit = consumeConversationAiRateLimit({
+      userId: session.user.id,
+      isAnonymous: session.user.isAnonymous,
+    });
+    const rateLimitResponse = conversationRateLimitResponse(rateLimit);
+    if (rateLimitResponse) return rateLimitResponse;
 
     await ConversationOwnershipService.addMessage(
       session.user.id,

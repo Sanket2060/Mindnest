@@ -53,3 +53,15 @@ pnpm db:migrate
 The daily journal cron prepares shared audio for Q1, Q2, and fixed Q5. Adaptive
 Q3 and Q4 audio is generated once after each personalized question is saved and
 is stored under a journal-specific private scope.
+
+## Conversation AI rate limits
+
+The AI conversation endpoint is limited by validated Better Auth user ID. Guest
+sessions can make 8 AI requests per minute, while registered accounts can make 30. Rejected requests return HTTP `429` with a `Retry-After` header and are not
+saved as conversation messages.
+
+The current fixed-window limiter is stored in application memory. It protects a
+single development server or deployment instance, but limits are not shared
+between multiple serverless instances and reset when an instance restarts.
+Before relying on it for public multi-instance abuse protection, replace its
+storage with a shared service such as Redis or a durable rate-limit provider.
