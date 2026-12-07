@@ -24,12 +24,12 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   });
 
   const handleNew = () => {
-    router.push("/");
+    router.push("/chat");
     onClose();
   };
 
   const handleSelect = (id: string) => {
-    router.push(`/?conversation=${id}`);
+    router.push(`/chat?conversation=${id}`);
     onClose();
   };
 

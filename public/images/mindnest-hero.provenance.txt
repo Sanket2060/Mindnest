@@ -1,0 +1,6 @@
+Asset: mindnest-hero.webp
+Created with the built-in image generation tool from the user-provided reference.
+Converted to WebP at quality 88 for the landing page (44 KB).
+
+Generation prompt:
+Edit the attached reference into a clean photographic BACKGROUND ASSET for a coded website. Preserve exactly the dreamy pale blue sky, wispy white clouds, softly blurred green plants in the lower corners, and the seated woman with closed eyes and white linen shirt at bottom center. Remove ALL interface elements: navbar, logo, titles, all text, buttons, ALL floating cards and dots. Inpaint their areas with matching pale blue sky/clouds. Same 4:3 landscape composition. Woman stays bottom center with head starting around 48 percent height; top 45 percent is very pale blue empty sky. No text, no UI, no cards. Save output for project use.

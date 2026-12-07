@@ -9,7 +9,7 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "Serenity",
+  title: "Mindnest — A place for your thoughts",
   description: "A quiet space to talk things through.",
 };
 
