@@ -4,6 +4,7 @@ import { anonymous } from "better-auth/plugins";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { transferAnonymousConversations } from "@/features/chat/server/conversation-ownership-transfer-service";
 import { transferPendingAnonymousJournals } from "@/features/journal/server/journal-ownership-transfer-service";
 
 import { readAuthEnvironment } from "./auth-env";
@@ -44,10 +45,14 @@ export const authOptions = {
     anonymous({
       disableDeleteAnonymousUser: true,
       onLinkAccount: async ({ anonymousUser, newUser }) => {
+        const anonymousUserId = anonymousUser.user.id;
+        const registeredUserId = newUser.user.id;
+
         await transferPendingAnonymousJournals(
-          anonymousUser.user.id,
-          newUser.user.id,
+          anonymousUserId,
+          registeredUserId,
         );
+        await transferAnonymousConversations(anonymousUserId, registeredUserId);
       },
     }),
   ],

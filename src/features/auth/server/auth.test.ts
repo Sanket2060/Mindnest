@@ -2,16 +2,19 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   transferPendingAnonymousJournals: vi.fn(),
+  transferAnonymousConversations: vi.fn(),
 }));
 
 vi.mock("@/db", () => ({ db: {} }));
 vi.mock(
-  "@/features/journal/server/journal-ownership-transfer-service",
+  "@/features/chat/server/conversation-ownership-transfer-service",
   () => ({
-    transferPendingAnonymousJournals:
-      mocks.transferPendingAnonymousJournals,
+    transferAnonymousConversations: mocks.transferAnonymousConversations,
   }),
 );
+vi.mock("@/features/journal/server/journal-ownership-transfer-service", () => ({
+  transferPendingAnonymousJournals: mocks.transferPendingAnonymousJournals,
+}));
 
 let authOptions: typeof import("./auth").authOptions;
 
@@ -58,13 +61,16 @@ describe("Better Auth configuration", () => {
     });
   });
 
-  it("transfers pending guest journals using server-trusted linked users", async () => {
+  it("transfers guest-owned data using server-trusted linked users", async () => {
     const anonymousPlugin = authOptions.plugins.find(
       (plugin) => plugin.id === "anonymous",
     );
     const onLinkAccount = anonymousPlugin?.options?.onLinkAccount;
     mocks.transferPendingAnonymousJournals.mockResolvedValue({
       transferredCount: 1,
+    });
+    mocks.transferAnonymousConversations.mockResolvedValue({
+      transferredCount: 2,
     });
 
     expect(onLinkAccount).toBeTypeOf("function");
@@ -81,6 +87,10 @@ describe("Better Auth configuration", () => {
     } as never);
 
     expect(mocks.transferPendingAnonymousJournals).toHaveBeenCalledWith(
+      "anonymous-user",
+      "registered-user",
+    );
+    expect(mocks.transferAnonymousConversations).toHaveBeenCalledWith(
       "anonymous-user",
       "registered-user",
     );

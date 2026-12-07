@@ -31,6 +31,17 @@ export const ConversationRepository = {
       .orderBy(desc(conversations.updatedAt));
   },
 
+  transferForUser(
+    anonymousUserId: string,
+    registeredUserId: string,
+  ): Promise<Array<{ id: string }>> {
+    return db
+      .update(conversations)
+      .set({ userId: registeredUserId })
+      .where(eq(conversations.userId, anonymousUserId))
+      .returning({ id: conversations.id });
+  },
+
   async findByIdForUser(
     conversationId: string,
     userId: string,
