@@ -12,7 +12,10 @@ const authEnvironment = readAuthEnvironment();
 
 export const authOptions = {
   baseURL: authEnvironment.betterAuthUrl,
-  trustedOrigins: ["https://myserenity.vercel.app"],
+  trustedOrigins: [
+    "https://myserenity.vercel.app",
+    "https://www.mindnest.me",
+  ],
   secret: authEnvironment.betterAuthSecret,
   database: drizzleAdapter(db, {
     provider: "pg",
