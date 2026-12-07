@@ -99,8 +99,13 @@ describe("POST /api/speech/question", () => {
   });
 
   it("handles missing configuration and upstream failures safely", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
     delete process.env.GROQ_API_KEY;
-    expect((await POST(request())).status).toBe(503);
+    const configurationResponse = await POST(request());
+    expect(configurationResponse.status).toBe(503);
+    await expect(configurationResponse.json()).resolves.toEqual({
+      error: "The natural question voice is unavailable right now.",
+    });
 
     process.env.GROQ_API_KEY = "server-secret";
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
@@ -113,7 +118,8 @@ describe("POST /api/speech/question", () => {
     });
   });
 
-  it("explains when Orpheus model terms still need activation", async () => {
+  it("does not expose provider activation details", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       Response.json(
         {
@@ -130,7 +136,7 @@ describe("POST /api/speech/question", () => {
 
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toEqual({
-      error: "Natural voice needs one-time activation in the Groq console.",
+      error: "The natural question voice is unavailable right now.",
     });
   });
 

@@ -6,7 +6,6 @@ export type JournalApiErrorCode =
   | "DAILY_QUESTIONS_UNAVAILABLE"
   | "UNAUTHORIZED"
   | "RATE_LIMITED"
-  | "CRON_NOT_CONFIGURED"
   | "INTERNAL_ERROR";
 
 export function journalApiError(

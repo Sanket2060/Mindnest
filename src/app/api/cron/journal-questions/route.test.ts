@@ -72,13 +72,14 @@ describe("GET /api/cron/journal-questions", () => {
     expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({
       error: {
-        code: "CRON_NOT_CONFIGURED",
-        message: "Cron endpoint is not configured.",
+        code: "INTERNAL_ERROR",
+        message: "The scheduled journal service is unavailable.",
       },
     });
   });
 
   it("returns the standard 503 error when questions are unavailable", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.mocked(selectTodayJournalQuestions).mockRejectedValue(
       new InsufficientJournalQuestionsError(),
     );
@@ -90,7 +91,7 @@ describe("GET /api/cron/journal-questions", () => {
       error: {
         code: "DAILY_QUESTIONS_UNAVAILABLE",
         message:
-          "At least two active journal question categories are required.",
+          "Today's journal is temporarily unavailable. Please try again later.",
       },
     });
   });

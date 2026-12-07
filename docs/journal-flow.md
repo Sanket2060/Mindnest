@@ -169,7 +169,6 @@ All journal API errors use one shape:
 - `DAILY_QUESTIONS_UNAVAILABLE`
 - `UNAUTHORIZED`
 - `RATE_LIMITED`
-- `CRON_NOT_CONFIGURED`
 - `INTERNAL_ERROR`
 
 ## Authentication and ownership boundary

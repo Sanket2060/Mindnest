@@ -21,6 +21,9 @@ function errorResponse(message: string, status: number) {
   return Response.json({ error: message }, { status });
 }
 
+const TRANSCRIPTION_UNAVAILABLE_MESSAGE =
+  "Transcription is temporarily unavailable. Please try again later.";
+
 function getGroqError(payload: unknown) {
   if (!payload || typeof payload !== "object") return null;
   const error = "error" in payload ? payload.error : null;
@@ -54,10 +57,8 @@ export async function POST(request: Request) {
 
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
-    return errorResponse(
-      "Groq transcription is not configured. Add GROQ_API_KEY to the server environment.",
-      503,
-    );
+    console.error("Groq transcription is not configured: GROQ_API_KEY is missing.");
+    return errorResponse(TRANSCRIPTION_UNAVAILABLE_MESSAGE, 503);
   }
 
   let input: FormData;
@@ -116,15 +117,28 @@ export async function POST(request: Request) {
     const payload: unknown = await response.json().catch(() => null);
 
     if (!response.ok) {
-      return errorResponse(
-        getGroqError(payload) ?? "Groq could not transcribe this audio file.",
-        response.status,
-      );
+      console.error("Groq transcription request was rejected:", {
+        status: response.status,
+        providerMessage: getGroqError(payload),
+      });
+      if (response.status === 429) {
+        return errorResponse(
+          "Transcription is busy right now. Please try again shortly.",
+          429,
+        );
+      }
+      if (response.status >= 400 && response.status < 500) {
+        return errorResponse(
+          "This audio could not be transcribed. Try another recording.",
+          400,
+        );
+      }
+      return errorResponse(TRANSCRIPTION_UNAVAILABLE_MESSAGE, 502);
     }
 
     if (!payload || typeof payload !== "object" || !("text" in payload)) {
       return errorResponse(
-        "Groq returned an invalid transcription response.",
+        TRANSCRIPTION_UNAVAILABLE_MESSAGE,
         502,
       );
     }
@@ -138,7 +152,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("Groq transcription request failed:", error);
-    return errorResponse("The Groq transcription service is unavailable.", 502);
+    return errorResponse(TRANSCRIPTION_UNAVAILABLE_MESSAGE, 502);
   }
 }
 import {

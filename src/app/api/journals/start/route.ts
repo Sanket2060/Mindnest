@@ -25,7 +25,12 @@ export async function POST(request: Request) {
     }
 
     if (error instanceof InsufficientJournalQuestionsError) {
-      return journalApiError("DAILY_QUESTIONS_UNAVAILABLE", error.message, 503);
+      console.error("Daily journal questions are unavailable:", error.message);
+      return journalApiError(
+        "DAILY_QUESTIONS_UNAVAILABLE",
+        "Today's journal is temporarily unavailable. Please try again later.",
+        503,
+      );
     }
 
     console.error("Failed to start or resume journal:", error);

@@ -29,8 +29,8 @@ export async function GET(request: Request) {
   if (!secret) {
     console.error("CRON_SECRET is not configured.");
     return journalApiError(
-      "CRON_NOT_CONFIGURED",
-      "Cron endpoint is not configured.",
+      "INTERNAL_ERROR",
+      "The scheduled journal service is unavailable.",
       500,
     );
   }
@@ -48,7 +48,12 @@ export async function GET(request: Request) {
     return Response.json(result);
   } catch (error) {
     if (error instanceof InsufficientJournalQuestionsError) {
-      return journalApiError("DAILY_QUESTIONS_UNAVAILABLE", error.message, 503);
+      console.error("Daily journal questions are unavailable:", error.message);
+      return journalApiError(
+        "DAILY_QUESTIONS_UNAVAILABLE",
+        "Today's journal is temporarily unavailable. Please try again later.",
+        503,
+      );
     }
 
     console.error("Failed to select today's journal questions:", error);

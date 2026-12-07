@@ -74,7 +74,16 @@ export async function GET(
   } catch (error) {
     if (error instanceof QuestionVoiceGenerationError) {
       const status = error.code === "rate_limited" ? 429 : 503;
-      return errorResponse(error.message, status);
+      console.error("Journal question voice generation failed:", {
+        code: error.code,
+        message: error.message,
+      });
+      return errorResponse(
+        error.code === "rate_limited"
+          ? "Question voice is busy right now. Please try again shortly."
+          : "The question voice is unavailable right now.",
+        status,
+      );
     }
     console.error("Failed to load journal question voice:", error);
     return errorResponse("The question voice is unavailable right now.", 503);

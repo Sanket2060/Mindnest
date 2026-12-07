@@ -65,8 +65,14 @@ export async function POST(request: Request) {
       return errorResponse("Question audio was cancelled.", 499);
     }
     if (error instanceof QuestionVoiceGenerationError) {
+      console.error("Question voice generation failed:", {
+        code: error.code,
+        message: error.message,
+      });
       return errorResponse(
-        error.message,
+        error.code === "rate_limited"
+          ? "Natural voice is busy right now. Please try again shortly."
+          : "The natural question voice is unavailable right now.",
         error.code === "rate_limited" ? 429 : 503,
       );
     }

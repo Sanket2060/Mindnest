@@ -18,7 +18,6 @@ export type JournalApiErrorCode =
   | "DAILY_QUESTIONS_UNAVAILABLE"
   | "UNAUTHORIZED"
   | "RATE_LIMITED"
-  | "CRON_NOT_CONFIGURED"
   | "INTERNAL_ERROR";
 
 const JOURNAL_API_ERROR_CODES = new Set<JournalApiErrorCode>([
@@ -29,7 +28,6 @@ const JOURNAL_API_ERROR_CODES = new Set<JournalApiErrorCode>([
   "DAILY_QUESTIONS_UNAVAILABLE",
   "UNAUTHORIZED",
   "RATE_LIMITED",
-  "CRON_NOT_CONFIGURED",
   "INTERNAL_ERROR",
 ]);
 

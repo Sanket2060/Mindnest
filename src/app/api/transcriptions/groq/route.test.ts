@@ -132,17 +132,18 @@ describe("POST /api/transcriptions/groq", () => {
 
   it("reports missing server configuration without exposing details", async () => {
     delete process.env.GROQ_API_KEY;
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     const response = await POST(request());
 
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toEqual({
-      error:
-        "Groq transcription is not configured. Add GROQ_API_KEY to the server environment.",
+      error: "Transcription is temporarily unavailable. Please try again later.",
     });
   });
 
-  it("passes through a safe Groq API error", async () => {
+  it("does not pass through Groq API error details", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       Response.json(
         { error: { message: "Rate limit reached." } },
@@ -154,7 +155,7 @@ describe("POST /api/transcriptions/groq", () => {
 
     expect(response.status).toBe(429);
     await expect(response.json()).resolves.toEqual({
-      error: "Rate limit reached.",
+      error: "Transcription is busy right now. Please try again shortly.",
     });
   });
 

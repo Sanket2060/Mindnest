@@ -112,6 +112,7 @@ describe("POST /api/journals/start", () => {
   });
 
   it("returns the standard 503 error when daily questions are unavailable", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.mocked(startOrResumeJournal).mockRejectedValue(
       new InsufficientJournalQuestionsError(),
     );
@@ -123,7 +124,7 @@ describe("POST /api/journals/start", () => {
       error: {
         code: "DAILY_QUESTIONS_UNAVAILABLE",
         message:
-          "At least two active journal question categories are required.",
+          "Today's journal is temporarily unavailable. Please try again later.",
       },
     });
   });
