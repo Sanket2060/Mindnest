@@ -42,6 +42,7 @@ describe("Better Auth configuration", () => {
     expect(authOptions.baseURL).toBe("http://localhost:3000");
     expect(authOptions.trustedOrigins).toEqual([
       "https://myserenity.vercel.app",
+      "https://mindnest.me",
       "https://www.mindnest.me",
     ]);
     expect(authOptions.socialProviders.google).toMatchObject({

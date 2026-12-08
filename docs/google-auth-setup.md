@@ -39,11 +39,25 @@ Authorized JavaScript origin: http://localhost:3000
 Authorized redirect URI:      http://localhost:3000/api/auth/callback/google
 ```
 
-For production, replace the example origin with the real HTTPS domain:
+For production, replace the example origin with the real HTTPS domain. This
+project's production values are:
+
+```env
+BETTER_AUTH_URL=https://www.mindnest.me
+```
 
 ```text
-Authorized JavaScript origin: https://journal.example.com
-Authorized redirect URI:      https://journal.example.com/api/auth/callback/google
+Authorized JavaScript origin: https://www.mindnest.me
+Authorized redirect URI:      https://www.mindnest.me/api/auth/callback/google
+```
+
+`https://mindnest.me` redirects to `https://www.mindnest.me`, so `www` is the
+canonical origin and the one Google should send the callback to. If the apex
+domain is ever served directly, register its redirect URI as well:
+
+```text
+Authorized JavaScript origin: https://mindnest.me
+Authorized redirect URI:      https://mindnest.me/api/auth/callback/google
 ```
 
 Google matches redirect URIs exactly. Do not add a trailing slash to the

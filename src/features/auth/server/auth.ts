@@ -14,6 +14,7 @@ export const authOptions = {
   baseURL: authEnvironment.betterAuthUrl,
   trustedOrigins: [
     "https://myserenity.vercel.app",
+    "https://mindnest.me",
     "https://www.mindnest.me",
   ],
   secret: authEnvironment.betterAuthSecret,
