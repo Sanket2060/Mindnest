@@ -537,3 +537,17 @@
     d: path("M60 0 V1165");
   }
 }
+@media (max-width: 700px) {
+  .path,
+  .number {
+    display: none;
+  }
+  .step {
+    padding-left: 0;
+  }
+  .card {
+    width: 100%;
+    max-width: 500px;
+    margin-inline: auto;
+  }
+}

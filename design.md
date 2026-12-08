@@ -36,7 +36,7 @@ The palette is soft off-white, pale sage, and medium green, with dark neutral te
 | Green label           | `#3e6142` / `#456c3d`               | Eyebrows and small accents            |
 | Focus green           | `#668c59`                           | Visible keyboard focus                |
 | Hairline border       | `#d7e0d9` / `#cdd9c8`               | Separators within content             |
-| Primary button        | `linear-gradient(#5a7e61, #3d604c)` | All primary CTAs                      |
+| Primary button        | `#3d604c`                          | All primary CTAs                      |
 | Primary button border | `#88a47c80`                         | All primary CTAs                      |
 
 The hero uses a pale blue-gray photographic background (`#e8eff7` fallback) as a deliberate exception. Its floating glass cards use translucent white and restrained green. Keep later sections light and sage rather than turning them dark green.
@@ -60,7 +60,7 @@ The hero uses a pale blue-gray photographic background (`#e8eff7` fallback) as a
 
 ## Buttons and controls
 
-- **Primary action:** white semibold text, `--landing-button-background`, `--landing-button-border`, and `--landing-button-radius: 100px`. Use the same visual treatment for navbar, hero, and final CTA actions, scaling only dimensions.
+- **Primary action:** white semibold text, a solid `--landing-button-background`, `--landing-button-border`, and `--landing-button-radius: 100px`. Use the same visual treatment without inset highlights for navbar, hero, and final CTA actions, scaling only dimensions.
 - **Secondary action:** white or translucent white fill, thin pale sage border, medium green text, and the same pill silhouette.
 - **Filters:** compact rounded pills with a clear selected green state. They are controls, not primary CTAs.
 - **Inputs:** light sage fill, soft green border, strong text contrast, and a visible green focus treatment. Provide a label or accessible name.

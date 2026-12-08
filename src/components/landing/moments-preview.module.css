@@ -138,7 +138,7 @@
 }
 .filters .selected {
   color: white;
-  background: linear-gradient(145deg, #527d45, #376339);
+  background: var(--landing-button-background);
   border-color: #52764a;
 }
 .results {

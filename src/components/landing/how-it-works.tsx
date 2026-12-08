@@ -168,7 +168,7 @@ export function HowItWorks() {
           {steps.map((step, index) => (
             <li key={step.illustration} className={styles.step}>
               <span className={styles.number} aria-hidden="true">
-                {index + 1}
+                <span className={styles.numberText}>{index + 1}</span>
               </span>
               <article className={styles.card}>
                 <div className={styles.copy}>

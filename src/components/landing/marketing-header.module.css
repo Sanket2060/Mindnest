@@ -49,13 +49,14 @@
   background: #dce7df;
 }
 .links .active {
-  padding-inline: 25px;
+  height: 32px;
+  padding-inline: 18px;
   color: #fff;
   background: var(--landing-button-background);
 }
 .links a.active:hover {
   color: #fff;
-  background: linear-gradient(#688c72, #456b55);
+  background: #456b55;
   box-shadow: 0 2px 8px #355e4326;
 }
 .cta {
@@ -63,13 +64,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  height: 38px;
-  padding: 0 21px;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
   border: 1px solid var(--landing-button-border);
   border-radius: var(--landing-button-radius);
   background: var(--landing-button-background);
-  box-shadow: inset 0 1px 4px #d6ebc64d;
   color: #fff;
   font-size: 15px;
   font-weight: 600;
@@ -120,6 +120,10 @@
   .links a {
     justify-content: flex-start;
     height: 38px;
+  }
+  .links .active {
+    height: 38px;
+    padding-inline: 20px;
   }
   .menuToggle {
     display: grid;
