@@ -144,8 +144,7 @@
   z-index: -1;
   width: 100%;
   height: 115px;
-  fill: #edf3e9;
-  opacity: 0.8;
+  fill: #edf4ee;
   pointer-events: none;
 }
 @media (max-width: 900px) {

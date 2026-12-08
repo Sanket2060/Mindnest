@@ -52,7 +52,7 @@ export function JournalingCta() {
         preserveAspectRatio="none"
         aria-hidden="true"
       >
-        <path d="M0 65C150 65 210 150 340 150H900C1060 105 1130 140 1260 70C1340 25 1400 0 1440 0V150H0Z" />
+        <path d="M0 62C170 62 230 132 380 132C560 132 690 106 900 106C1080 106 1150 138 1260 96C1330 68 1390 34 1440 26V150H0Z" />
       </svg>
     </section>
   );
