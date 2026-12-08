@@ -53,6 +53,11 @@
   color: #fff;
   background: var(--landing-button-background);
 }
+.links a.active:hover {
+  color: #fff;
+  background: linear-gradient(#688c72, #456b55);
+  box-shadow: 0 2px 8px #355e4326;
+}
 .cta {
   justify-self: end;
   display: inline-flex;
