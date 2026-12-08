@@ -9,7 +9,7 @@
   background: #e8eff7 url("/images/mindnest-hero.webp") center center / cover
     no-repeat;
   background-position: center calc(50% + clamp(24px, 4dvh, 48px));
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-family: var(--landing-font);
   padding-top: clamp(10px, 2.4dvh, 26px);
 }
 .landing * {

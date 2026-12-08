@@ -15,7 +15,10 @@
   line-height: 1.5;
   font-synthesis: none;
 }
-.page button, .page input, .page summary, .page a {
+.page button,
+.page input,
+.page summary,
+.page a {
   font-family: inherit;
 }
 @media (max-width: 700px) {

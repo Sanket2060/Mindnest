@@ -4,7 +4,7 @@
   overflow: hidden;
   padding: clamp(52px, 7dvh, 80px) 32px clamp(75px, 10dvh, 110px);
   color: #344b36;
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-family: var(--landing-font);
   background: radial-gradient(ellipse at center, #fff, #fcfdfb 80%);
 }
 .section::before,
@@ -40,7 +40,7 @@
   gap: 30px;
   margin: 0 0 30px;
   color: #58734f;
-  font-size: 17px;
+  font-size: var(--landing-label-size);
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -52,15 +52,15 @@
 }
 .content h2 {
   margin: 0;
-  font-size: clamp(30px, 3.4vw, 48px);
-  font-weight: 500;
+  font-size: var(--landing-title-size);
+  font-weight: var(--landing-title-weight);
   line-height: 1.2;
   letter-spacing: -0.035em;
 }
 .description {
   margin: 22px auto 0;
   color: #5a5e5d;
-  font-size: clamp(17px, 1.7vw, 22px);
+  font-size: var(--landing-lead-size);
   line-height: 1.5;
 }
 .actions {
@@ -78,7 +78,7 @@
   min-height: 64px;
   padding: 15px 35px;
   border-radius: 20px;
-  font-size: 21px;
+  font-size: var(--landing-button-size);
   font-weight: 600;
   text-decoration: none;
   transition:
@@ -174,7 +174,7 @@
     width: 26px;
   }
   .content h2 {
-    font-size: clamp(29px, 7.5vw, 38px);
+    font-size: var(--landing-title-size);
     max-width: 440px;
     margin-inline: auto;
   }

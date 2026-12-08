@@ -8,7 +8,7 @@
   padding: clamp(20px, 3.5dvh, 36px) 32px;
   padding-top: clamp(40px, 6dvh, 64px);
   color: #113323;
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-family: var(--landing-font);
   background:
     radial-gradient(ellipse at 50% 90%, #f3f7f240, transparent 65%), #fdfefd;
 }
@@ -21,21 +21,21 @@
 .eyebrow {
   margin: 0 0 16px;
   color: #3e6142;
-  font-size: 17px;
+  font-size: var(--landing-label-size);
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 .heading h2 {
   margin: 0;
-  font-size: clamp(28px, min(3.4vw, 5.2dvh), 44px);
+  font-size: var(--landing-title-size);
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.035em;
 }
 .subtitle {
   margin: 12px 0 0;
-  font-size: clamp(16px, 1.6vw, 20px);
+  font-size: var(--landing-lead-size);
   line-height: 1.5;
   color: #454b4e;
 }
@@ -174,7 +174,7 @@
 }
 .copy h3 {
   margin: 0 0 3px;
-  font-size: 21px;
+  font-size: var(--landing-card-title-size);
   line-height: 1.25;
   font-weight: 600;
   letter-spacing: -0.025em;
@@ -183,7 +183,7 @@
 .copy p {
   margin: 0;
   color: #565c5d;
-  font-size: 16px;
+  font-size: var(--landing-body-size);
   line-height: 1.4;
 }
 .badge {
@@ -273,7 +273,7 @@
     margin-bottom: 14px;
   }
   .heading h2 {
-    font-size: clamp(28px, 7vw, 36px);
+    font-size: var(--landing-title-size);
     max-width: 460px;
     margin-inline: auto;
   }

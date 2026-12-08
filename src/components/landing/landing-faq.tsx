@@ -38,7 +38,7 @@ export function LandingFaq() {
   return (
     <section id="faq" className={styles.section} aria-labelledby="faq-title">
       <header className={styles.heading}>
-        <p className={styles.eyebrow}>FAQ</p>
+        <p className={styles.eyebrow}>Get to know Mindnest</p>
         <h2 id="faq-title">Frequently asked questions.</h2>
         <p className={styles.subtitle}>
           Everything you might be wondering about Mindnest.

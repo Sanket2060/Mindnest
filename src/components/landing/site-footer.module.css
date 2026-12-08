@@ -4,7 +4,7 @@
   overflow: hidden;
   background: #edf4ee;
   color: #414b43;
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-family: var(--landing-font);
   padding: 60px 40px 25px;
 }
 .footer::before {
