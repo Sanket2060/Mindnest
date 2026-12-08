@@ -404,9 +404,15 @@ function JournalPage() {
       onSelectJournalAction={handleSelectHistoryJournal}
       onRetryHistoryAction={() => void retryHistory()}
     >
-      {selectedJournalId && isLoadingSelectedJournal ? (
-        <JournalLoading />
-      ) : selectedJournalId && selectedJournalError ? (
+      <JournalLoading
+        active={Boolean(
+          (selectedJournalId && isLoadingSelectedJournal) ||
+          (isStarting && !snapshot),
+        )}
+      />
+      {selectedJournalId &&
+      isLoadingSelectedJournal ? null : selectedJournalId &&
+        selectedJournalError ? (
         <section className="w-full max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm">
           <h1 className="text-lg font-semibold">Couldn’t open this journal</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -423,9 +429,8 @@ function JournalPage() {
         </section>
       ) : selectedJournal ? (
         <JournalCompleted snapshot={selectedJournal} />
-      ) : isStarting && !snapshot ? (
-        <JournalLoading />
-      ) : snapshot?.stage === "answering" && snapshot.currentQuestion ? (
+      ) : isStarting && !snapshot ? null : snapshot?.stage === "answering" &&
+        snapshot.currentQuestion ? (
         <section className="flex max-h-full w-full max-w-3xl flex-col">
           <div className="mb-4 shrink-0 text-center sm:mb-5">
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">

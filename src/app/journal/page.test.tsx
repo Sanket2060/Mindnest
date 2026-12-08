@@ -168,11 +168,9 @@ describe("JournalPage start and resume states", () => {
     render(<JournalPage />);
 
     expect(
-      screen.getByRole("status", { name: "Preparing your journal" }),
+      screen.getByRole("status", { name: "Preparing your space" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Opening your journal" }),
-    ).toBeInTheDocument();
+    expect(screen.getByText("A moment for yourself.")).toBeInTheDocument();
   });
 
   it("allows a failed start to be retried", async () => {
