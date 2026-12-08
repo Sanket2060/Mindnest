@@ -2,7 +2,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 64px 40px 70px;
+  padding: var(--landing-section-space) 40px;
   color: #1c1d1d;
   font-family: var(--landing-font);
   background:
@@ -443,7 +443,7 @@
 }
 @media (max-width: 900px) {
   .section {
-    padding: 48px 18px 55px;
+    padding: var(--landing-section-space) 18px;
   }
   .eyebrow {
     font-size: 14px;

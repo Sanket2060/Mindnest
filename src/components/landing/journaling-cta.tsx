@@ -46,14 +46,6 @@ export function JournalingCta() {
           </li>
         </ul>
       </div>
-      <svg
-        className={styles.bottomWave}
-        viewBox="0 0 1440 150"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <path d="M0 62C170 62 230 132 380 132C560 132 690 106 900 106C1080 106 1150 138 1260 96C1330 68 1390 34 1440 26V150H0Z" />
-      </svg>
     </section>
   );
 }

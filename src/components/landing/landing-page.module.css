@@ -1,4 +1,5 @@
 .page {
+  --landing-section-space: 56px;
   --landing-font: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
   --landing-title-size: clamp(32px, 3.2vw, 44px);
   --landing-title-weight: 600;
@@ -9,6 +10,9 @@
   --landing-card-title-size: 21px;
   --landing-label-size: 14px;
   --landing-button-size: 17px;
+  --landing-button-background: linear-gradient(#5a7e61, #3d604c);
+  --landing-button-border: #88a47c80;
+  --landing-button-radius: 100px;
   font-family: var(--landing-font);
   font-size: var(--landing-body-size);
   font-weight: 400;
@@ -23,6 +27,7 @@
 }
 @media (max-width: 700px) {
   .page {
+    --landing-section-space: 36px;
     --landing-title-size: clamp(28px, 7.5vw, 34px);
     --landing-lead-size: 16px;
     --landing-body-size: 15px;

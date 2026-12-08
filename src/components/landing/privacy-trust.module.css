@@ -2,7 +2,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 84px 40px 76px;
+  padding: var(--landing-section-space) 40px;
   border-radius: 50% 50% 0 0 / 42px 42px 0 0;
   background:
     radial-gradient(ellipse at 72% 38%, #ffffffb3, transparent 52%),
@@ -174,7 +174,7 @@
 }
 @media (max-width: 700px) {
   .section {
-    padding: 60px 24px 50px;
+    padding: var(--landing-section-space) 24px;
     border-radius: 50% 50% 0 0 / 22px 22px 0 0;
   }
   .intro {

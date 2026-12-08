@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  padding: clamp(20px, 3.5dvh, 36px) 32px;
+  padding: var(--landing-section-space) 32px;
   color: #14251d;
   font-family: var(--landing-font);
   background: radial-gradient(ellipse at 50% 45%, #f5f9f4, #edf4ee 80%);
@@ -104,7 +104,7 @@
 }
 @media (max-width: 700px) {
   .section {
-    padding: 24px 18px;
+    padding: var(--landing-section-space) 18px;
   }
   .eyebrow {
     font-size: 14px;
