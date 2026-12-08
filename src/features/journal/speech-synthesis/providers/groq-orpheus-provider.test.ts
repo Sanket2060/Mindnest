@@ -75,6 +75,24 @@ describe("GroqOrpheusQuestionSpeechProvider", () => {
     expect(callbacks.onStatusChange).toHaveBeenLastCalledWith("ready");
   });
 
+  it("returns to idle when a request is aborted", async () => {
+    const callbacks: QuestionSpeechProviderCallbacks = {
+      onStatusChange: vi.fn(),
+      onError: vi.fn(),
+    };
+    const provider = new GroqOrpheusQuestionSpeechProvider(callbacks, {
+      fetchSpeech: vi.fn(async () => {
+        throw new DOMException("Aborted", "AbortError");
+      }),
+      isSupported: () => true,
+    });
+
+    await provider.prepare("Question?");
+
+    expect(callbacks.onError).not.toHaveBeenCalled();
+    expect(callbacks.onStatusChange).toHaveBeenLastCalledWith("idle");
+  });
+
   it("reports request and playback errors", async () => {
     const { callbacks, provider } = setup();
     const failingProvider = new GroqOrpheusQuestionSpeechProvider(callbacks, {

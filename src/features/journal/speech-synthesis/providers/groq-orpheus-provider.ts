@@ -97,7 +97,11 @@ export class GroqOrpheusQuestionSpeechProvider
 
       this.callbacks.onStatusChange("ready");
     } catch (error) {
-      if (generation !== this.generation || isAbortError(error)) return;
+      if (generation !== this.generation) return;
+      if (isAbortError(error)) {
+        this.callbacks.onStatusChange(this.audio ? "ready" : "idle");
+        return;
+      }
       this.releaseAudio();
       this.callbacks.onError(
         error instanceof Error

@@ -30,10 +30,14 @@ export function useQuestionSpeech({
   const preparedQuestionRef = useRef<string | null>(null);
   const autoPlayedQuestionRef = useRef<string | null>(null);
   const generationRef = useRef(0);
+  // Default parameter values can be re-created on every render once the
+  // bundler inlines them. Keep the first factory so this effect does not
+  // re-run and tear down a provider while its voice request is in flight.
+  const [stableProviderFactory] = useState(() => providerFactory);
 
   useEffect(() => {
     const generation = ++generationRef.current;
-    const provider = providerFactory({
+    const provider = stableProviderFactory({
       onStatusChange: (nextStatus) => {
         if (generationRef.current === generation) setStatus(nextStatus);
       },
@@ -51,7 +55,7 @@ export function useQuestionSpeech({
       provider.dispose();
       if (providerRef.current === provider) providerRef.current = null;
     };
-  }, [providerFactory]);
+  }, [stableProviderFactory]);
 
   const stop = useCallback(() => {
     providerRef.current?.stop();

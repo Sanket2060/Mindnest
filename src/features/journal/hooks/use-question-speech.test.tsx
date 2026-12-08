@@ -116,6 +116,36 @@ describe("useQuestionSpeech", () => {
     expect(provider.prepare).toHaveBeenCalledOnce();
   });
 
+  it("keeps the initial provider factory when its identity changes", () => {
+    const createProvider = () => ({
+      isSupported: true,
+      prepare: vi.fn(async () => undefined),
+      speak: vi.fn(async () => undefined),
+      stop: vi.fn(),
+      dispose: vi.fn(),
+    });
+    const firstProvider = createProvider();
+    const secondProvider = createProvider();
+    const firstFactory = vi.fn(() => firstProvider);
+    const secondFactory = vi.fn(() => secondProvider);
+
+    const { rerender } = renderHook(
+      ({ factory }: { factory: QuestionSpeechProviderFactory }) =>
+        useQuestionSpeech({
+          questionKey: "journal-1:1",
+          questionText: "How are you feeling?",
+          providerFactory: factory,
+        }),
+      { initialProps: { factory: firstFactory } },
+    );
+
+    rerender({ factory: secondFactory });
+
+    expect(firstFactory).toHaveBeenCalledOnce();
+    expect(secondFactory).not.toHaveBeenCalled();
+    expect(firstProvider.dispose).not.toHaveBeenCalled();
+  });
+
   it("stops the previous question before speaking a new one", async () => {
     const { factory, provider } = setupProvider();
     const { rerender } = renderHook(
