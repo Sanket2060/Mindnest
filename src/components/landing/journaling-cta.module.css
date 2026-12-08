@@ -91,7 +91,6 @@
   color: #fff;
   background: var(--landing-button-background);
   border: 1px solid var(--landing-button-border);
-  box-shadow: inset 0 1px 4px #d6ebc64d;
 }
 .secondary {
   min-width: 285px;
@@ -137,6 +136,19 @@
   color: #648557;
   stroke-width: 1.6;
   flex-shrink: 0;
+}
+@media (min-width: 901px) {
+  .primary,
+  .secondary {
+    gap: 12px;
+    padding-inline: 22px;
+  }
+  .primary {
+    min-width: 255px;
+  }
+  .secondary {
+    min-width: 245px;
+  }
 }
 @media (max-width: 900px) {
   .benefits li {
