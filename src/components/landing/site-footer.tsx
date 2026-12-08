@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUp, Leaf } from "lucide-react";
+import { ArrowRight, Leaf } from "lucide-react";
+import { BackToTop } from "./back-to-top";
 import styles from "./site-footer.module.css";
 
 export function SiteFooter() {
@@ -58,9 +59,7 @@ export function SiteFooter() {
         <div className={styles.bottom}>
           <p>© {new Date().getFullYear()} Mindnest. All rights reserved.</p>
           <span className={styles.signoff}>A softer end to your day.</span>
-          <a href="#top" className={styles.backToTop}>
-            Back to top <ArrowUp size={17} aria-hidden="true" />
-          </a>
+          <BackToTop />
         </div>
       </div>
     </footer>
