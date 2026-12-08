@@ -24,7 +24,7 @@ export function LoginCard({
           </span>
         </div>
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-          Serenity
+          Mindnest
         </p>
         <h1
           id="login-heading"
@@ -64,7 +64,7 @@ export function LoginCard({
 
       <p className="mt-3 text-center text-[11px] leading-5 text-muted-foreground">
         Google is used only to confirm your identity. Your journal remains part
-        of Serenity.
+        of Mindnest.
       </p>
     </section>
   );
