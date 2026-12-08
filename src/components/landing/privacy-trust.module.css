@@ -2,13 +2,13 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 84px 40px 76px;
+  padding: var(--landing-section-space) 40px;
   border-radius: 50% 50% 0 0 / 42px 42px 0 0;
   background:
     radial-gradient(ellipse at 72% 38%, #ffffffb3, transparent 52%),
     linear-gradient(155deg, #edf4e9, #f2f7ef 58%, #e8f0e4);
   color: #103b29;
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-family: var(--landing-font);
 }
 .section::before,
 .section::after {
@@ -50,7 +50,7 @@
   display: flex;
   align-items: center;
   gap: 25px;
-  font-size: 17px;
+  font-size: var(--landing-label-size);
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -65,7 +65,7 @@
 }
 .copy h2 {
   margin: 0;
-  font-size: clamp(34px, 3.6vw, 51px);
+  font-size: var(--landing-title-size);
   line-height: 1.15;
   font-weight: 600;
   letter-spacing: -0.035em;
@@ -73,7 +73,7 @@
 .description {
   margin: 23px 0 0;
   max-width: 475px;
-  font-size: clamp(17px, 1.6vw, 21px);
+  font-size: var(--landing-lead-size);
   line-height: 1.5;
   color: #454d50;
 }
@@ -125,7 +125,7 @@
 }
 .feature h3 {
   margin: -2px 0 9px;
-  font-size: 21px;
+  font-size: var(--landing-card-title-size);
   line-height: 1.2;
   font-weight: 600;
   letter-spacing: -0.025em;
@@ -133,7 +133,7 @@
 }
 .feature p {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--landing-body-size);
   line-height: 1.45;
   color: #485056;
 }
@@ -174,7 +174,7 @@
 }
 @media (max-width: 700px) {
   .section {
-    padding: 60px 24px 50px;
+    padding: var(--landing-section-space) 24px;
     border-radius: 50% 50% 0 0 / 22px 22px 0 0;
   }
   .intro {
@@ -195,7 +195,7 @@
     width: 25px;
   }
   .copy h2 {
-    font-size: clamp(32px, 8vw, 43px);
+    font-size: var(--landing-title-size);
   }
   .description {
     font-size: 17px;

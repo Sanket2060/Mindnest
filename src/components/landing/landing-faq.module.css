@@ -2,9 +2,9 @@
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  padding: clamp(20px, 3.5dvh, 36px) 32px;
+  padding: var(--landing-section-space) 32px;
   color: #14251d;
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-family: var(--landing-font);
   background: radial-gradient(ellipse at 50% 45%, #f5f9f4, #edf4ee 80%);
 }
 .heading {
@@ -13,21 +13,22 @@
 }
 .eyebrow {
   margin: 0 0 12px;
-  font-size: 17px;
+  font-size: var(--landing-label-size);
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
   color: #456c3d;
 }
 .heading h2 {
   margin: 0;
-  font-size: clamp(28px, min(3.4vw, 5.2dvh), 44px);
-  font-weight: 400;
+  font-size: var(--landing-title-size);
+  font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.15;
 }
 .subtitle {
   margin: 12px 0 0;
-  font-size: clamp(16px, 1.6vw, 20px);
+  font-size: var(--landing-lead-size);
   line-height: 1.5;
   color: #545e5b;
 }
@@ -63,7 +64,7 @@
 }
 .item h3 {
   margin: 0;
-  font-size: 19px;
+  font-size: var(--landing-card-title-size);
   line-height: 1.35;
   font-weight: 500;
   letter-spacing: -0.02em;
@@ -98,19 +99,19 @@
 .answer p {
   margin: 0;
   color: #4a5551;
-  font-size: 16px;
+  font-size: var(--landing-body-size);
   line-height: 1.6;
 }
 @media (max-width: 700px) {
   .section {
-    padding: 24px 18px;
+    padding: var(--landing-section-space) 18px;
   }
   .eyebrow {
     font-size: 14px;
     margin-bottom: 17px;
   }
   .heading h2 {
-    font-size: clamp(29px, 7.5vw, 38px);
+    font-size: var(--landing-title-size);
     max-width: 450px;
     margin-inline: auto;
   }

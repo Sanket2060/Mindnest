@@ -12,7 +12,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
   if (params.conversation) return <ChatPage />;
   return (
-    <div className={styles.page}>
+    <div id="top" className={styles.page}>
       <main>
         <MindnestLanding />
         <HowItWorks />

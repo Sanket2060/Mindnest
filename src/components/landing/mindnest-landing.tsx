@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   Leaf,
   LockKeyhole,
-  Menu,
   Mic,
   Pencil,
   ShieldCheck,
@@ -14,8 +13,8 @@ import {
   Meh,
   Frown,
   Laugh,
-  X,
 } from "lucide-react";
+import { MarketingHeader } from "./marketing-header";
 import styles from "./mindnest-landing.module.css";
 
 const moods = [
@@ -30,35 +29,7 @@ const waveform = [
 ];
 
 export function MindnestLanding() {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [mood, setMood] = useState(3);
-  const [panel, setPanel] = useState<"tips" | "about" | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const navbar = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const dismiss = (event: PointerEvent) => {
-      if (!navbar.current?.contains(event.target as Node)) setMenuOpen(false);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMenuOpen(false);
-        navbar.current
-          ?.querySelector<HTMLButtonElement>("[aria-controls]")
-          ?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [menuOpen]);
-  useEffect(() => {
-    if (panel) dialog.current?.showModal();
-    else dialog.current?.close();
-  }, [panel]);
 
   return (
     <section
@@ -66,56 +37,7 @@ export function MindnestLanding() {
       id="home"
       aria-label="Welcome to Mindnest"
     >
-      <header ref={navbar} className={styles.navbar}>
-        <Link href="/" className={styles.brand} aria-label="Mindnest home">
-          mindnest<span>.</span>
-        </Link>
-        <nav
-          id="landing-navigation"
-          aria-label="Main navigation"
-          className={`${styles.navLinks} ${menuOpen ? styles.navOpen : ""}`}
-        >
-          <a
-            className={styles.active}
-            aria-current="page"
-            href="#home"
-            onClick={() => setMenuOpen(false)}
-          >
-            Home
-          </a>
-          <a href="#features" onClick={() => setMenuOpen(false)}>
-            Features
-          </a>
-          <button
-            onClick={() => {
-              setPanel("tips");
-              setMenuOpen(false);
-            }}
-          >
-            Journal Tips
-          </button>
-          <button
-            onClick={() => {
-              setPanel("about");
-              setMenuOpen(false);
-            }}
-          >
-            About
-          </button>
-        </nav>
-        <Link href="/journal" className={`${styles.cta} ${styles.navCta}`}>
-          Start journaling <ArrowRight size={21} />
-        </Link>
-        <button
-          className={styles.menuToggle}
-          aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-          aria-expanded={menuOpen}
-          aria-controls="landing-navigation"
-          onClick={() => setMenuOpen(!menuOpen)}
-        >
-          {menuOpen ? <X /> : <Menu />}
-        </button>
-      </header>
+      <MarketingHeader />
 
       <section className={styles.hero} aria-labelledby="hero-title">
         <h1 id="hero-title">
@@ -224,46 +146,6 @@ export function MindnestLanding() {
           <ShieldCheck className={styles.shield} size={49} strokeWidth={1.5} />
         </article>
       </section>
-      <dialog
-        ref={dialog}
-        className={styles.modal}
-        onCancel={() => setPanel(null)}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) setPanel(null);
-        }}
-        aria-labelledby="panel-title"
-      >
-        <button
-          className={styles.close}
-          aria-label="Close"
-          onClick={() => setPanel(null)}
-        >
-          <X />
-        </button>
-        <Leaf size={30} />
-        <h2 id="panel-title">
-          {panel === "tips"
-            ? "A little room to reflect."
-            : "Welcome to mindnest."}
-        </h2>
-        {panel === "tips" ? (
-          <ul>
-            <li>Start with how you’re feeling right now.</li>
-            <li>Notice one small moment from your day.</li>
-            <li>Write freely, or say your thoughts out loud.</li>
-            <li>There’s no perfect entry. A few words are enough.</li>
-          </ul>
-        ) : (
-          <p>
-            Mindnest is a quiet space to put your thoughts into words. Take a
-            moment for yourself, reflect on your day, and begin one conversation
-            at a time.
-          </p>
-        )}
-        <Link className={styles.cta} href="/journal">
-          Start journaling <ArrowRight size={20} />
-        </Link>
-      </dialog>
     </section>
   );
 }

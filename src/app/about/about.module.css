@@ -1,0 +1,118 @@
+.story {
+  width: min(100% - 48px, 760px);
+  margin: 0 auto;
+  padding: 72px 0 165px;
+}
+.intro {
+  margin-bottom: 34px;
+}
+.eyebrow {
+  margin: 0 0 15px;
+  color: #3e6142;
+  font-size: var(--landing-label-size);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.intro h1 {
+  margin: 0 0 22px;
+  color: #113323;
+  font-size: var(--landing-title-size);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+.intro > p:last-child {
+  margin: 0;
+  color: #344b36;
+  font-size: 20px;
+  line-height: 1.6;
+}
+.body p {
+  margin: 0 0 23px;
+  color: #414b43;
+  font-size: 17px;
+  line-height: 1.8;
+}
+.body h2 {
+  margin: 48px 0 18px;
+  color: #113323;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+.body .closingLine {
+  margin: 34px 0 0;
+  color: #255239;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.divider {
+  height: 1px;
+  margin: 48px 0;
+  border: 0;
+  background: #d7e0d9;
+}
+.connect {
+  margin-top: 0;
+}
+.connect h2 {
+  margin-top: 0;
+}
+.body .signature {
+  margin-top: 32px;
+}
+.signature strong {
+  color: #113323;
+  font-weight: 600;
+}
+.socials {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.socials a {
+  color: #355e43;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: #a9c3a3;
+  text-underline-offset: 5px;
+}
+.socials a:hover {
+  color: #21492f;
+  text-decoration-color: currentColor;
+}
+.socials span {
+  color: #8ca887;
+}
+@media (max-width: 700px) {
+  .story {
+    width: min(100% - 44px, 760px);
+    padding: 45px 0 125px;
+  }
+  .intro {
+    margin-bottom: 25px;
+  }
+  .intro > p:last-child {
+    font-size: 18px;
+  }
+  .body p {
+    font-size: 16px;
+    line-height: 1.7;
+    margin-bottom: 20px;
+  }
+  .body h2 {
+    margin-top: 38px;
+    font-size: 25px;
+  }
+  .body .closingLine {
+    font-size: 19px;
+  }
+  .divider {
+    margin: 38px 0;
+  }
+}

@@ -2,9 +2,9 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: clamp(52px, 7dvh, 80px) 32px clamp(75px, 10dvh, 110px);
+  padding: var(--landing-section-space) 32px;
   color: #344b36;
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-family: var(--landing-font);
   background: radial-gradient(ellipse at center, #fff, #fcfdfb 80%);
 }
 .section::before,
@@ -40,7 +40,7 @@
   gap: 30px;
   margin: 0 0 30px;
   color: #58734f;
-  font-size: 17px;
+  font-size: var(--landing-label-size);
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -52,15 +52,15 @@
 }
 .content h2 {
   margin: 0;
-  font-size: clamp(30px, 3.4vw, 48px);
-  font-weight: 500;
+  font-size: var(--landing-title-size);
+  font-weight: var(--landing-title-weight);
   line-height: 1.2;
   letter-spacing: -0.035em;
 }
 .description {
   margin: 22px auto 0;
   color: #5a5e5d;
-  font-size: clamp(17px, 1.7vw, 22px);
+  font-size: var(--landing-lead-size);
   line-height: 1.5;
 }
 .actions {
@@ -77,8 +77,8 @@
   gap: 18px;
   min-height: 64px;
   padding: 15px 35px;
-  border-radius: 20px;
-  font-size: 21px;
+  border-radius: var(--landing-button-radius);
+  font-size: var(--landing-button-size);
   font-weight: 600;
   text-decoration: none;
   transition:
@@ -88,10 +88,10 @@
 }
 .primary {
   min-width: 310px;
-  color: #35543a;
-  background: linear-gradient(145deg, #e4efdc, #d4e5ca);
-  border: 1px solid #c2d4b8;
-  box-shadow: inset 0 1px 3px #8db27733;
+  color: #fff;
+  background: var(--landing-button-background);
+  border: 1px solid var(--landing-button-border);
+  box-shadow: inset 0 1px 4px #d6ebc64d;
 }
 .secondary {
   min-width: 285px;
@@ -138,16 +138,6 @@
   stroke-width: 1.6;
   flex-shrink: 0;
 }
-.bottomWave {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: -1;
-  width: 100%;
-  height: 115px;
-  fill: #edf3e9;
-  opacity: 0.8;
-  pointer-events: none;
-}
 @media (max-width: 900px) {
   .benefits li {
     padding-inline: 23px;
@@ -163,7 +153,7 @@
 }
 @media (max-width: 650px) {
   .section {
-    padding: 45px 22px 65px;
+    padding: var(--landing-section-space) 22px;
   }
   .eyebrow {
     font-size: 12px;
@@ -175,7 +165,7 @@
     width: 26px;
   }
   .content h2 {
-    font-size: clamp(29px, 7.5vw, 38px);
+    font-size: var(--landing-title-size);
     max-width: 440px;
     margin-inline: auto;
   }
@@ -197,7 +187,7 @@
   .secondary {
     font-size: 18px;
     min-height: 56px;
-    border-radius: 17px;
+    border-radius: var(--landing-button-radius);
     padding: 13px 20px;
   }
   .benefits {
@@ -218,9 +208,6 @@
   .benefits svg {
     width: 25px;
     height: 25px;
-  }
-  .bottomWave {
-    height: 75px;
   }
   .section::before,
   .section::after {
