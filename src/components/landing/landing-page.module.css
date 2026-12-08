@@ -1,0 +1,30 @@
+.page {
+  --landing-font: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  --landing-title-size: clamp(32px, 3.2vw, 44px);
+  --landing-title-weight: 600;
+  --landing-title-leading: 1.15;
+  --landing-title-tracking: -0.035em;
+  --landing-lead-size: 18px;
+  --landing-body-size: 16px;
+  --landing-card-title-size: 21px;
+  --landing-label-size: 14px;
+  --landing-button-size: 17px;
+  font-family: var(--landing-font);
+  font-size: var(--landing-body-size);
+  font-weight: 400;
+  line-height: 1.5;
+  font-synthesis: none;
+}
+.page button, .page input, .page summary, .page a {
+  font-family: inherit;
+}
+@media (max-width: 700px) {
+  .page {
+    --landing-title-size: clamp(28px, 7.5vw, 34px);
+    --landing-lead-size: 16px;
+    --landing-body-size: 15px;
+    --landing-card-title-size: 19px;
+    --landing-label-size: 12px;
+    --landing-button-size: 16px;
+  }
+}
