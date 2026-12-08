@@ -72,7 +72,7 @@ function SidebarPanel({
           <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Sparkles className="size-4" />
           </span>
-          Serenity
+          Mindnest
         </button>
         <Button
           type="button"

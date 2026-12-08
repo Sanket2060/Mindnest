@@ -84,7 +84,7 @@ export default function AboutPage() {
                 aria-label="Sanket Karki's social profiles"
               >
                 <a
-                  href="https://x.com/sanket_karki"
+                  href="https://x.com/Sanket20894773"
                   target="_blank"
                   rel="noopener noreferrer"
                 >

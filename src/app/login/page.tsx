@@ -6,8 +6,8 @@ import { LoginCard } from "@/features/auth/components/login-card";
 import { getAuthSessionState } from "@/features/auth/server/session";
 
 export const metadata: Metadata = {
-  title: "Sign in | Serenity",
-  description: "Optionally sign in with Google to save your Serenity journal.",
+  title: "Sign in | Mindnest",
+  description: "Optionally sign in with Google to save your Mindnest journal.",
 };
 
 type LoginPageProps = {
