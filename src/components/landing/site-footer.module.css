@@ -1,0 +1,244 @@
+.footer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #edf4ee;
+  color: #414b43;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  padding: 60px 40px 25px;
+}
+.footer::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 650px;
+  height: 650px;
+  right: -220px;
+  top: -280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #b8cfa533, transparent 68%);
+  pointer-events: none;
+}
+.inner {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+.top {
+  display: grid;
+  grid-template-columns: 1.1fr 1.2fr 1fr;
+  gap: 60px;
+  padding-bottom: 45px;
+}
+.brand {
+  display: inline-block;
+  font-size: 38px;
+  font-weight: 650;
+  letter-spacing: -1.9px;
+  line-height: 1;
+  text-decoration: none;
+  color: #283c2e;
+}
+.brand span {
+  color: #648557;
+}
+.brandBlock > p {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #566159;
+  margin: 22px 0 20px;
+}
+.brandNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  color: #61735d;
+}
+.navigation {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 35px;
+}
+.linkGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.linkGroup h2 {
+  margin: 2px 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: #58734f;
+}
+.linkGroup a {
+  font-size: 14px;
+  color: #465b42;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.linkGroup a:hover {
+  color: #355e43;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.invitation {
+  align-self: start;
+  padding: 25px;
+  border-radius: 24px;
+  background: linear-gradient(130deg, #ffffffd9, #f5f9f0);
+}
+.invitationLabel {
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: #64805b;
+}
+.invitation h2 {
+  font-size: 25px;
+  line-height: 1.25;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  margin: 13px 0 22px;
+  color: #344b36;
+}
+.invitation a {
+  display: inline-flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  width: 100%;
+  color: #486e40;
+  font-size: 14px;
+  text-decoration: none;
+}
+.invitation a svg {
+  transition: transform 0.15s;
+}
+.invitation a:hover svg {
+  transform: translateX(4px);
+}
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-top: 1px solid #cdd9c8;
+  padding-top: 23px;
+  color: #64705f;
+  font-size: 12px;
+}
+.bottom p {
+  margin: 0;
+}
+.signoff {
+  color: #64775e;
+}
+.backToTop {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #496443;
+  text-decoration: none;
+}
+.backToTop svg {
+  border-radius: 50%;
+  background: #dfeadb;
+  box-sizing: content-box;
+  padding: 8px;
+}
+.backToTop:hover svg {
+  background: #d2e2cc;
+}
+.footer a:focus-visible {
+  outline: 2px solid #668c59;
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+@media (max-width: 1000px) {
+  .top {
+    gap: 30px;
+    grid-template-columns: 1fr 1.2fr;
+  }
+  .invitation {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 25px;
+  }
+  .invitation h2 {
+    margin: 0;
+    font-size: 22px;
+  }
+  .invitation h2 br {
+    display: none;
+  }
+  .invitation a {
+    width: auto;
+    flex-shrink: 0;
+  }
+  .invitationLabel {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .footer {
+    padding: 42px 24px 22px;
+  }
+  .top {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding-bottom: 30px;
+  }
+  .brand {
+    font-size: 34px;
+  }
+  .brandBlock > p {
+    margin: 17px 0;
+    font-size: 15px;
+  }
+  .navigation {
+    gap: 24px;
+  }
+  .linkGroup {
+    gap: 16px;
+  }
+  .invitation {
+    display: block;
+    padding: 22px;
+  }
+  .invitationLabel {
+    display: block;
+  }
+  .invitation h2 {
+    margin: 13px 0 22px;
+    font-size: 25px;
+  }
+  .invitation a {
+    width: 100%;
+  }
+  .bottom {
+    flex-wrap: wrap;
+    gap: 17px;
+    font-size: 11px;
+  }
+  .bottom p {
+    flex-basis: 100%;
+  }
+  .signoff {
+    font-size: 12px;
+  }
+  .backToTop {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .footer a,
+  .invitation a svg {
+    transition: none;
+  }
+}

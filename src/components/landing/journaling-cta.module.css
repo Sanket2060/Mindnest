@@ -1,0 +1,243 @@
+.section {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(52px, 7dvh, 80px) 32px clamp(75px, 10dvh, 110px);
+  color: #344b36;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  background: radial-gradient(ellipse at center, #fff, #fcfdfb 80%);
+}
+.section::before,
+.section::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 350px;
+  height: 270px;
+  top: -150px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #eaf1e6b3, #eff4ec99);
+  pointer-events: none;
+}
+.section::before {
+  left: -170px;
+  transform: rotate(-35deg);
+}
+.section::after {
+  right: -170px;
+  transform: rotate(35deg);
+}
+.content {
+  position: relative;
+  max-width: 1180px;
+  margin: 0 auto;
+  text-align: center;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  margin: 0 0 30px;
+  color: #58734f;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.eyebrow span {
+  width: 60px;
+  height: 1px;
+  background: #b9ceb5;
+}
+.content h2 {
+  margin: 0;
+  font-size: clamp(30px, 3.4vw, 48px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.description {
+  margin: 22px auto 0;
+  color: #5a5e5d;
+  font-size: clamp(17px, 1.7vw, 22px);
+  line-height: 1.5;
+}
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  margin-top: 38px;
+}
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 64px;
+  padding: 15px 35px;
+  border-radius: 20px;
+  font-size: 21px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    transform 0.18s,
+    box-shadow 0.18s,
+    background 0.18s;
+}
+.primary {
+  min-width: 310px;
+  color: #35543a;
+  background: linear-gradient(145deg, #e4efdc, #d4e5ca);
+  border: 1px solid #c2d4b8;
+  box-shadow: inset 0 1px 3px #8db27733;
+}
+.secondary {
+  min-width: 285px;
+  color: #527447;
+  border: 1.5px solid #c4d5c0;
+  background: #ffffffab;
+}
+.primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px #335c3026;
+}
+.secondary:hover {
+  transform: translateY(-2px);
+  background: #f0f6ed;
+}
+.actions a:focus-visible {
+  outline: 3px solid #668c59;
+  outline-offset: 5px;
+}
+.benefits {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 42px 0 0;
+  list-style: none;
+}
+.benefits li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 35px;
+  color: #272f2b;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.benefits li + li {
+  border-left: 1px solid #d4dfd0;
+}
+.benefits svg {
+  width: 29px;
+  height: 29px;
+  color: #648557;
+  stroke-width: 1.6;
+  flex-shrink: 0;
+}
+.bottomWave {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  width: 100%;
+  height: 115px;
+  fill: #edf3e9;
+  opacity: 0.8;
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  .benefits li {
+    padding-inline: 23px;
+    font-size: 16px;
+    gap: 12px;
+  }
+  .primary,
+  .secondary {
+    min-width: 0;
+    padding-inline: 27px;
+    font-size: 19px;
+  }
+}
+@media (max-width: 650px) {
+  .section {
+    padding: 45px 22px 65px;
+  }
+  .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.15em;
+    gap: 13px;
+    margin-bottom: 24px;
+  }
+  .eyebrow span {
+    width: 26px;
+  }
+  .content h2 {
+    font-size: clamp(29px, 7.5vw, 38px);
+    max-width: 440px;
+    margin-inline: auto;
+  }
+  .description {
+    font-size: 16px;
+    max-width: 360px;
+    margin-top: 18px;
+  }
+  .lineBreak {
+    display: none;
+  }
+  .actions {
+    flex-direction: column;
+    gap: 13px;
+    max-width: 310px;
+    margin: 28px auto 0;
+  }
+  .primary,
+  .secondary {
+    font-size: 18px;
+    min-height: 56px;
+    border-radius: 17px;
+    padding: 13px 20px;
+  }
+  .benefits {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 17px;
+    width: fit-content;
+    margin: 30px auto 0;
+  }
+  .benefits li {
+    padding: 0;
+    font-size: 15px;
+    gap: 13px;
+  }
+  .benefits li + li {
+    border: 0;
+  }
+  .benefits svg {
+    width: 25px;
+    height: 25px;
+  }
+  .bottomWave {
+    height: 75px;
+  }
+  .section::before,
+  .section::after {
+    width: 210px;
+    height: 200px;
+    top: -130px;
+  }
+  .section::before {
+    left: -115px;
+  }
+  .section::after {
+    right: -115px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .primary,
+  .secondary {
+    transition: none;
+  }
+}
