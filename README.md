@@ -1,55 +1,101 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mindnest
 
-## Getting Started
+Mindnest is a guided, voice-first journaling app. It asks five questions about your day, lets you speak or type your answers, and creates an editable journal entry with a suggested mood. You can sign in with Google to save entries and revisit them. The app also includes a separate AI chat experience.
 
-First, run the development server:
+## Features
 
-```bash
-pnpm dev
-```
+- **Guided journal:** Daily starter questions, follow-up questions based on earlier answers, an editable review, and journal history.
+- **Voice input and playback:** Groq transcription turns recorded answers into editable text. Question audio can be generated with Groq and cached in a private Vercel Blob store.
+- **Accounts:** Better Auth supports anonymous sessions and Google sign-in. Saving a journal to an account makes it available in history.
+- **AI chat:** A separate conversation interface backed by Google's Gemini model.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tech stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, PostgreSQL on Neon, Drizzle ORM, Better Auth, Vercel Blob, the Vercel AI SDK, Google Gemini, and Groq.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Run locally
 
-## Learn More
+### Prerequisites
 
-To learn more about Next.js, take a look at the following resources:
+- Node.js and [pnpm](https://pnpm.io/installation)
+- A PostgreSQL database (the app uses Neon's serverless driver)
+- Google OAuth web application credentials
+- A Google AI API key for journal generation and chat
+- A Groq API key for speech transcription and question audio
+- A private Vercel Blob store for cached question audio
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Setup
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Install dependencies:
 
-## Deploy on Vercel
+   ```bash
+   pnpm install
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+2. Copy `.env.example` to `.env.local` and set the database and authentication values. Add the remaining service keys shown below. Keep this file private.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   ```env
+   DATABASE_URL=postgresql://user:password@host/database?sslmode=require
+   BETTER_AUTH_SECRET=replace-with-a-random-secret-at-least-32-characters-long
+   BETTER_AUTH_URL=http://localhost:3000
+   GOOGLE_CLIENT_ID=your-google-oauth-client-id
+   GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
+   GOOGLE_GENERATIVE_AI_API_KEY=your-google-ai-api-key
+   GROQ_API_KEY=your-groq-api-key
+   BLOB_READ_WRITE_TOKEN=your-private-vercel-blob-token
+   CRON_SECRET=your-random-cron-secret
+   ```
 
-## Journal question voices
+   The Google OAuth client must allow `http://localhost:3000` as an origin and `http://localhost:3000/api/auth/callback/google` as a redirect URI. See [Google authentication setup](docs/google-auth-setup.md) for the full setup, including production URLs. `BETTER_AUTH_URL` is the app origin, without a path.
 
-Journal question audio is generated through the configured speech provider and
-stored in a **private Vercel Blob store**. PostgreSQL stores only cache metadata
-and Blob locations.
+3. Apply the checked-in database migrations and seed the journal question bank:
 
-Required server configuration:
+   ```bash
+   pnpm db:migrate
+   pnpm db:seed:journal-questions
+   ```
 
-- `GROQ_API_KEY` for the current Groq Orpheus generator.
-- `GROQ_TTS_VOICE` optionally selects an Orpheus voice (defaults to `autumn`).
-- `GROQ_TTS_MODEL` optionally replaces the default Orpheus model.
-- A private Vercel Blob store connected to the project. Local development uses
-  `BLOB_READ_WRITE_TOKEN`; Vercel deployments can use the connected store's
-  OIDC configuration.
+4. Start the app:
 
-After pulling the voice-cache schema, run:
+   ```bash
+   pnpm dev
+   ```
 
-```bash
-pnpm db:migrate
-```
+Open [http://localhost:3000](http://localhost:3000). The guided journal is at `/journal` and chat is at `/chat`.
 
-The daily journal cron prepares shared audio for Q1, Q2, and fixed Q5. Adaptive
-Q3 and Q4 audio is generated once after each personalized question is saved and
-is stored under a journal-specific private scope.
+`GROQ_API_KEY` powers transcription and generated question audio. The audio cache requires `BLOB_READ_WRITE_TOKEN` locally; in Vercel it can use the connected private Blob store's OIDC configuration. If voice generation is unavailable, the journal can still show questions as text. `CRON_SECRET` protects the daily question endpoint; set it wherever that endpoint runs.
+
+## Common commands
+
+| Command                          | Purpose                                   |
+| -------------------------------- | ----------------------------------------- |
+| `pnpm dev`                       | Start the development server              |
+| `pnpm build`                     | Build for production                      |
+| `pnpm start`                     | Serve a production build                  |
+| `pnpm lint`                      | Run ESLint                                |
+| `pnpm test`                      | Run Vitest once                           |
+| `pnpm test:watch`                | Run Vitest in watch mode                  |
+| `pnpm test:coverage`             | Run tests with coverage                   |
+| `pnpm db:generate`               | Generate a migration after schema changes |
+| `pnpm db:migrate`                | Apply migrations                          |
+| `pnpm db:seed:journal-questions` | Seed the fixed journal question bank      |
+| `pnpm db:studio`                 | Open Drizzle Studio                       |
+
+## Deployment
+
+The repository includes `vercel.json`, which schedules `GET /api/cron/journal-questions` daily at **00:00 UTC**. Configure the same server-side environment variables in the deployment, use the deployed origin for `BETTER_AUTH_URL`, register its Google OAuth callback, set `CRON_SECRET`, and connect a **private** Vercel Blob store. Apply database migrations and seed the question bank against the intended production database before using the journal.
+
+The scheduled job chooses shared daily questions and prepares reusable audio. Personalized question audio is generated for each journal and stored privately. See [journal flow](docs/journal-flow.md) and [backend architecture](docs/journal-backend-architecture.md) for details.
+
+## Project layout
+
+| Path             | Contents                                           |
+| ---------------- | -------------------------------------------------- |
+| `src/app`        | Pages and API routes                               |
+| `src/features`   | Journal, chat, authentication, and speech features |
+| `src/components` | Shared UI components                               |
+| `src/db`         | Database schema, client, and seed data             |
+| `drizzle`        | Database migrations                                |
+| `docs`           | Feature and setup notes                            |
+
+Mindnest is a reflection tool, not a substitute for professional mental health care or emergency help.
