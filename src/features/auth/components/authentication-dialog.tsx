@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { X } from "lucide-react";
+import { TriangleAlert, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { GoogleSignInButton } from "@/features/auth/components/google-sign-in-button";
@@ -53,9 +53,22 @@ export function AuthenticationDialog({
             </Dialog.Title>
             <Dialog.Description className="mt-2 text-sm leading-6 text-muted-foreground">
               {signInEnabled
-                ? "Your answers are still here. Continue with Google to keep this journal with your account."
+                ? "Your answers are still here and ready to save."
                 : "Your answers and review edits are still here. Securely moving this journal to a Google account is not available yet, so signing in from this screen is temporarily disabled."}
             </Dialog.Description>
+
+            <div className="mt-4 flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+              <TriangleAlert
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <p className="text-sm leading-5">
+                This journal is tied to your guest session. If that session ends
+                before you sign in, you may lose access to it.
+                {signInEnabled &&
+                  " Continue with Google to keep it in your account."}
+              </p>
+            </div>
 
             <div className="mt-6">
               {signInEnabled ? (
