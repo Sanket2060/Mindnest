@@ -12,11 +12,13 @@ import {
 import { MarketingHeader } from "@/components/landing/marketing-header";
 import { SiteFooter } from "@/components/landing/site-footer";
 import styles from "@/components/landing/marketing-page.module.css";
+import { publicMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicMetadata({
   title: "Features | Mindnest",
   description: "Explore Mindnest's guided, voice-first journaling experience.",
-};
+  path: "/features",
+});
 
 const features = [
   {

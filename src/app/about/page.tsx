@@ -3,12 +3,14 @@ import { MarketingHeader } from "@/components/landing/marketing-header";
 import { SiteFooter } from "@/components/landing/site-footer";
 import pageStyles from "@/components/landing/marketing-page.module.css";
 import styles from "./about.module.css";
+import { publicMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicMetadata({
   title: "About Sanket and Mindnest | Mindnest",
   description:
     "The story behind Mindnest, written by its creator, Sanket Karki.",
-};
+  path: "/about",
+});
 
 export default function AboutPage() {
   return (

@@ -5,12 +5,14 @@ import { MarketingHeader } from "@/components/landing/marketing-header";
 import { SiteFooter } from "@/components/landing/site-footer";
 import styles from "@/components/landing/marketing-page.module.css";
 import { posts } from "./posts";
+import { publicMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicMetadata({
   title: "Blogs | Mindnest",
   description:
     "Gentle ideas and prompts for everyday reflection from Mindnest.",
-};
+  path: "/blogs",
+});
 
 export default function BlogsPage() {
   return (

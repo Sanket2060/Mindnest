@@ -8,6 +8,7 @@ import { getAuthSessionState } from "@/features/auth/server/session";
 export const metadata: Metadata = {
   title: "Sign in | Mindnest",
   description: "Optionally sign in with Google to save your Mindnest journal.",
+  robots: { index: false, follow: false },
 };
 
 type LoginPageProps = {

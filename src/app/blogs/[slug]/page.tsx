@@ -6,6 +6,7 @@ import { MarketingHeader } from "@/components/landing/marketing-header";
 import { SiteFooter } from "@/components/landing/site-footer";
 import styles from "@/components/landing/marketing-page.module.css";
 import { getPost, posts } from "../posts";
+import { publicMetadata } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -16,8 +17,16 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = getPost((await params).slug);
   return post
-    ? { title: `${post.title} | Mindnest`, description: post.excerpt }
-    : { title: "Article not found | Mindnest" };
+    ? publicMetadata({
+        title: `${post.title} | Mindnest`,
+        description: post.excerpt,
+        path: `/blogs/${post.slug}`,
+        type: "article",
+      })
+    : {
+        title: "Article not found | Mindnest",
+        robots: { index: false, follow: false },
+      };
 }
 
 export default async function BlogArticlePage({ params }: Props) {
