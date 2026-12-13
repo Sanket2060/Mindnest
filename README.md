@@ -63,6 +63,10 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, PostgreSQL on Neo
 
 Open [http://localhost:3000](http://localhost:3000). The guided journal is at `/journal` and chat is at `/chat`.
 
+### Google Analytics 4
+
+The root layout loads Google Tag Manager container `GTM-N2HM3259` on every page. To send data to GA4, add a Google Analytics tag in that container using the web stream's measurement ID (`G-...`), then publish the container. Verify the deployed site with [Tag Assistant](https://tagassistant.google.com/). Keep journal text, chat messages, and other private content out of analytics tags and events.
+
 `GROQ_API_KEY` powers transcription and generated question audio. The audio cache requires `BLOB_READ_WRITE_TOKEN` locally; in Vercel it can use the connected private Blob store's OIDC configuration. If voice generation is unavailable, the journal can still show questions as text. `CRON_SECRET` protects the daily question endpoint; set it wherever that endpoint runs.
 
 ## Common commands

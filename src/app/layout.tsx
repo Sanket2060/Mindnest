@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Manrope } from "next/font/google";
+import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { Providers } from "@/components/providers";
@@ -20,6 +21,15 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${manrope.variable} h-full antialiased`}>
+      <Script id="google-tag-manager-init" strategy="beforeInteractive">
+        {`window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`}
+      </Script>
+      <Script
+        src="https://www.googletagmanager.com/gtm.js?id=GTM-N2HM3259"
+        strategy="beforeInteractive"
+      />
       <body className="min-h-full flex flex-col">
         <Providers>{children}</Providers>
         <Analytics />
