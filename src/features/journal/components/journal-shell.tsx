@@ -87,7 +87,7 @@ export function JournalShell({
           <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
             <div className="hidden items-center gap-2 min-[390px]:flex">
               <CalendarDays className="size-4" />
-              <span>{today}</span>
+              <span title="Journal dates follow UTC">{today} UTC</span>
             </div>
             <LogoutButton />
           </div>

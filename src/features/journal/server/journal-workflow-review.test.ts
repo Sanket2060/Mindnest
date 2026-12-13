@@ -4,6 +4,7 @@ import { JournalAiService } from "./journal-ai-service";
 import { JournalRepository } from "./journal-repository";
 import {
   JournalWorkflowConflictError,
+  reviseJournalAnswer,
   submitJournalAnswer,
 } from "./journal-workflow-service";
 
@@ -15,6 +16,8 @@ vi.mock("./journal-repository", () => ({
     saveAnswerIfUnanswered: vi.fn(),
     addQuestionIfMissing: vi.fn(),
     saveReviewIfMissing: vi.fn(),
+    reviseAnswer: vi.fn(),
+    replaceReview: vi.fn(),
   },
 }));
 
@@ -60,7 +63,7 @@ describe("Q5 journal review workflow", () => {
       createdAt: new Date("2026-11-22T00:00:00Z"),
       updatedAt: new Date("2026-11-22T00:00:00Z"),
       completedAt: null,
-    accountSaveRequestedAt: null,
+      accountSaveRequestedAt: null,
     };
     questions = [
       createQuestion(1, "Answer 1"),
@@ -168,5 +171,51 @@ describe("Q5 journal review workflow", () => {
       }),
     ).rejects.toBeInstanceOf(JournalWorkflowConflictError);
     expect(JournalRepository.saveAnswerIfUnanswered).not.toHaveBeenCalled();
+  });
+
+  it("revises an answer in review and refreshes the generated summary", async () => {
+    questions[4] = createQuestion(5, "Answer 5");
+    journal = { ...journal, summary: "Old summary", moodRating: 3 };
+    vi.mocked(JournalRepository.reviseAnswer).mockImplementation(
+      async (_journalId, number, answerText) => {
+        const index = questions.findIndex(
+          (question) => question.questionNumber === number,
+        );
+        questions[index] = { ...questions[index], answerText };
+        return questions[index];
+      },
+    );
+    vi.mocked(JournalRepository.replaceReview).mockImplementation(
+      async (_journalId, _userId, summary, moodRating) => {
+        journal = { ...journal, summary, moodRating };
+        return journal;
+      },
+    );
+
+    const result = await reviseJournalAnswer(USER_ID, JOURNAL_ID, {
+      questionNumber: 2,
+      answerText: "A revised answer",
+    });
+
+    expect(JournalAiService.generateJournalReview).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ number: 2, answerText: "A revised answer" }),
+      ]),
+    );
+    expect(result.questions[1].answerText).toBe("A revised answer");
+    expect(result.journal.summary).toBe(
+      "Today I worked through several meaningful moments.",
+    );
+  });
+
+  it("does not revise a completed journal", async () => {
+    journal = { ...journal, status: "completed", summary: "Saved" };
+    await expect(
+      reviseJournalAnswer(USER_ID, JOURNAL_ID, {
+        questionNumber: 1,
+        answerText: "Changed",
+      }),
+    ).rejects.toBeInstanceOf(JournalWorkflowConflictError);
+    expect(JournalRepository.reviseAnswer).not.toHaveBeenCalled();
   });
 });

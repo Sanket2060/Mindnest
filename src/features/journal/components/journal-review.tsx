@@ -1,16 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpenCheck, Check, LockKeyhole } from "lucide-react";
+import { BookOpenCheck, Check, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JournalCompletionError } from "@/features/journal/components/journal-completion-error";
 import {
   MoodSelector,
   JOURNAL_MOOD_OPTIONS,
 } from "@/features/journal/components/mood-selector";
-import type { JournalMoodRating } from "@/features/journal/constants";
+import type {
+  JournalMoodRating,
+  JournalQuestionNumber,
+} from "@/features/journal/constants";
 import type { JournalWorkflowSnapshot } from "@/features/journal/types";
-import type { CompleteJournalInput } from "@/features/journal/validation";
+import type {
+  CompleteJournalInput,
+  SubmitJournalAnswerInput,
+} from "@/features/journal/validation";
 
 type JournalReviewProps = {
   snapshot: JournalWorkflowSnapshot;
@@ -18,6 +24,9 @@ type JournalReviewProps = {
   completionErrorMessage?: string | null;
   onRetryAction?: () => void | Promise<void>;
   isSaving?: boolean;
+  onSaveAnswerAction?: (input: SubmitJournalAnswerInput) => Promise<unknown>;
+  isRevisingAnswer?: boolean;
+  revisionErrorMessage?: string | null;
 };
 
 export function JournalReview({
@@ -26,13 +35,36 @@ export function JournalReview({
   completionErrorMessage = null,
   onRetryAction,
   isSaving = false,
+  onSaveAnswerAction,
+  isRevisingAnswer = false,
+  revisionErrorMessage = null,
 }: JournalReviewProps) {
-  const [summary, setSummary] = useState(snapshot.journal.summary ?? "");
-  const [moodRating, setMoodRating] = useState<JournalMoodRating | null>(
-    snapshot.journal.moodRating,
-  );
+  const [summaryEdit, setSummaryEdit] = useState<string | null>(null);
+  const [moodEdit, setMoodEdit] = useState<JournalMoodRating | null>(null);
+  const summary = summaryEdit ?? snapshot.journal.summary ?? "";
+  const moodRating = moodEdit ?? snapshot.journal.moodRating;
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [moodError, setMoodError] = useState<string | null>(null);
+  const [editingQuestion, setEditingQuestion] =
+    useState<JournalQuestionNumber | null>(null);
+  const [answerDraft, setAnswerDraft] = useState("");
+  const [answerError, setAnswerError] = useState<string | null>(null);
+
+  const handleSaveAnswer = async () => {
+    if (!editingQuestion || !onSaveAnswerAction) return;
+    const answerText = answerDraft.trim();
+    if (!answerText) {
+      setAnswerError("Add a reflection before saving this answer.");
+      return;
+    }
+    setAnswerError(null);
+    try {
+      await onSaveAnswerAction({ questionNumber: editingQuestion, answerText });
+      setEditingQuestion(null);
+    } catch {
+      // The parent shows the request error without discarding the draft.
+    }
+  };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -72,8 +104,7 @@ export function JournalReview({
           Take a final look at your day
         </h1>
         <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-          Adjust the summary and mood until they feel right. Your original
-          answers stay unchanged.
+          Adjust your answers, summary, and mood until they feel right.
         </p>
       </div>
 
@@ -100,7 +131,7 @@ export function JournalReview({
                 id="journal-summary"
                 value={summary}
                 onChange={(event) => {
-                  setSummary(event.target.value);
+                  setSummaryEdit(event.target.value);
                   setSummaryError(null);
                 }}
                 disabled={isSaving}
@@ -126,7 +157,7 @@ export function JournalReview({
               <MoodSelector
                 value={moodRating}
                 onChangeAction={(value) => {
-                  setMoodRating(value);
+                  setMoodEdit(value);
                   setMoodError(null);
                 }}
                 disabled={isSaving}
@@ -146,11 +177,12 @@ export function JournalReview({
 
           <div className="min-h-0 rounded-xl border bg-background/70 p-4">
             <div className="flex items-center gap-2">
-              <LockKeyhole className="size-4 text-muted-foreground" />
+              <Pencil className="size-4 text-muted-foreground" />
               <h2 className="text-sm font-semibold">Questions and answers</h2>
             </div>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              These are read-only so your original reflections stay intact.
+              Edit an answer before saving. Suggestions refresh while your own
+              summary and mood edits stay in place.
             </p>
 
             <ol className="mt-4 space-y-3">
@@ -165,9 +197,79 @@ export function JournalReview({
                   <p className="mt-1 text-sm font-medium leading-5">
                     {question.questionText}
                   </p>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
-                    {question.answerText || "No answer recorded."}
-                  </p>
+                  {editingQuestion === question.number ? (
+                    <div className="mt-3 space-y-2">
+                      <label
+                        htmlFor={`review-answer-${question.number}`}
+                        className="sr-only"
+                      >
+                        Answer to question {question.number}
+                      </label>
+                      <textarea
+                        id={`review-answer-${question.number}`}
+                        value={answerDraft}
+                        onChange={(event) => {
+                          setAnswerDraft(event.target.value);
+                          setAnswerError(null);
+                        }}
+                        maxLength={10_000}
+                        disabled={isRevisingAnswer}
+                        className="min-h-28 w-full resize-y rounded-md border bg-background px-3 py-2 text-sm leading-6 outline-none focus:border-primary focus:ring-2 focus:ring-ring/20"
+                      />
+                      {answerError && (
+                        <p role="alert" className="text-xs text-destructive">
+                          {answerError}
+                        </p>
+                      )}
+                      {revisionErrorMessage && (
+                        <p role="alert" className="text-xs text-destructive">
+                          {revisionErrorMessage}
+                        </p>
+                      )}
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={isRevisingAnswer}
+                          onClick={() => setEditingQuestion(null)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={isRevisingAnswer}
+                          onClick={() => void handleSaveAnswer()}
+                        >
+                          {isRevisingAnswer ? "Updating…" : "Update answer"}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
+                        {question.answerText || "No answer recorded."}
+                      </p>
+                      {onSaveAnswerAction && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="mt-2 gap-1.5"
+                          disabled={isSaving || isRevisingAnswer}
+                          onClick={() => {
+                            setEditingQuestion(question.number);
+                            setAnswerDraft(question.answerText ?? "");
+                            setAnswerError(null);
+                          }}
+                        >
+                          <Pencil className="size-3.5" />
+                          Edit answer {question.number}
+                        </Button>
+                      )}
+                    </>
+                  )}
                 </li>
               ))}
             </ol>
@@ -191,7 +293,12 @@ export function JournalReview({
               type="submit"
               size="lg"
               className="gap-2 sm:min-w-40"
-              disabled={!onSaveAction || isSaving}
+              disabled={
+                !onSaveAction ||
+                isSaving ||
+                isRevisingAnswer ||
+                editingQuestion !== null
+              }
             >
               <Check className="size-4" />
               {isSaving ? "Saving…" : "Save journal"}

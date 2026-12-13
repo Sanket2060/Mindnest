@@ -263,3 +263,79 @@ export async function submitJournalAnswer(
 
   return getJournalWorkflowSnapshot(userId, journalId);
 }
+
+export async function reviseJournalAnswer(
+  userId: string,
+  journalId: string,
+  input: SubmitJournalAnswerInput,
+): Promise<JournalWorkflowSnapshot> {
+  const journal = await JournalRepository.findByIdForUser(journalId, userId);
+  if (!journal) throw new JournalNotFoundError();
+  if (journal.status !== "in_progress" || !journal.summary) {
+    throw new JournalWorkflowConflictError(
+      "Answers can only be revised during the final review.",
+    );
+  }
+
+  const answers = await JournalRepository.getAnswers(journalId);
+  const current = answers.find(
+    (answer) => answer.questionNumber === input.questionNumber,
+  );
+  if (!current?.answerText) {
+    throw new JournalWorkflowConflictError(
+      "This answer is not available to edit.",
+    );
+  }
+  if (current.answerText === input.answerText) {
+    return getJournalWorkflowSnapshot(userId, journalId);
+  }
+
+  const context = answers.flatMap((answer) =>
+    isJournalQuestionNumber(answer.questionNumber)
+      ? [
+          {
+            number: answer.questionNumber,
+            questionText: answer.questionText,
+            answerText:
+              answer.questionNumber === input.questionNumber
+                ? input.answerText
+                : answer.answerText,
+          },
+        ]
+      : [],
+  );
+  if (
+    context.length !== 5 ||
+    context.some((answer) => !answer.answerText?.trim())
+  ) {
+    throw new JournalWorkflowConflictError(
+      "Finish all five answers before editing.",
+    );
+  }
+
+  const review = await JournalAiService.generateJournalReview(
+    context as Array<{
+      number: 1 | 2 | 3 | 4 | 5;
+      questionText: string;
+      answerText: string;
+    }>,
+  );
+  const revised = await JournalRepository.reviseAnswer(
+    journalId,
+    input.questionNumber,
+    input.answerText,
+  );
+  if (!revised)
+    throw new JournalWorkflowConflictError("This answer could not be revised.");
+  const saved = await JournalRepository.replaceReview(
+    journalId,
+    userId,
+    review.summary,
+    review.moodRating,
+  );
+  if (!saved)
+    throw new JournalWorkflowConflictError(
+      "This journal can no longer be edited.",
+    );
+  return getJournalWorkflowSnapshot(userId, journalId);
+}

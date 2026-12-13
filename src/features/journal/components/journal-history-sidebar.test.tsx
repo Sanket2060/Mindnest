@@ -23,11 +23,11 @@ describe("JournalHistorySidebar", () => {
 
     expect(screen.getByLabelText("Journal history")).toBeInTheDocument();
     expect(screen.getByText("Journal history")).toBeInTheDocument();
-    expect(
-      screen.getByText(/sign in when you save a journal/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/sign in to save your entry/i)).toBeInTheDocument();
     expect(screen.queryByText(/chat history/i)).not.toBeInTheDocument();
-    expect(screen.getByText("One reflection each UTC day")).toBeInTheDocument();
+    expect(
+      screen.getByText("A new entry starts at midnight UTC"),
+    ).toBeInTheDocument();
   });
 
   it("lists completed journals and opens a selected entry", async () => {

@@ -71,6 +71,7 @@ const start = vi.fn(() => Promise.resolve(startSnapshot));
 const retryStart = vi.fn(() => Promise.resolve(startSnapshot));
 const submitAnswer = vi.fn(() => Promise.resolve(answeringSnapshot));
 const retryAnswer = vi.fn(() => Promise.resolve(answeringSnapshot));
+const reviseAnswer = vi.fn(() => Promise.resolve(answeringSnapshot));
 const completeJournal = vi.fn(() =>
   Promise.resolve({ ...answeringSnapshot, stage: "completed" as const }),
 );
@@ -105,6 +106,9 @@ function mockSession(
     isSubmittingAnswer: false,
     answerError: null,
     answerErrorMessage: null,
+    reviseAnswer,
+    isRevisingAnswer: false,
+    revisionErrorMessage: null,
     completeJournal,
     retryCompletion,
     isCompleting: false,
@@ -195,7 +199,10 @@ describe("JournalPage start and resume states", () => {
     expect(
       screen.getByRole("heading", { name: "What gave you energy today?" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Question 2 of about 5")).toBeInTheDocument();
+    expect(screen.getByText("Question 2 of 5")).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Journal progress" }),
+    ).toHaveAttribute("aria-valuenow", "1");
     expect(
       screen.getByRole("status", { name: "Microphone status" }),
     ).toHaveTextContent("Voice input unavailable");

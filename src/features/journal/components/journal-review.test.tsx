@@ -43,6 +43,60 @@ describe("JournalReview", () => {
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
   });
 
+  it("lets a person revise an answer before saving", async () => {
+    const user = userEvent.setup();
+    const onSaveAnswerAction = vi.fn().mockResolvedValue(reviewSnapshot);
+    render(
+      <JournalReview
+        snapshot={reviewSnapshot}
+        onSaveAction={vi.fn()}
+        onSaveAnswerAction={onSaveAnswerAction}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Edit answer 2" }));
+    const answer = screen.getByRole("textbox", {
+      name: "Answer to question 2",
+    });
+    await user.clear(answer);
+    await user.type(answer, "A more accurate reflection.");
+    expect(screen.getByRole("button", { name: "Save journal" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Update answer" }));
+
+    expect(onSaveAnswerAction).toHaveBeenCalledWith({
+      questionNumber: 2,
+      answerText: "A more accurate reflection.",
+    });
+  });
+
+  it("keeps personally edited review fields when suggestions refresh", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <JournalReview snapshot={reviewSnapshot} onSaveAction={vi.fn()} />,
+    );
+    const summary = screen.getByLabelText("Your day in a few words");
+    await user.clear(summary);
+    await user.type(summary, "My own summary");
+    await user.click(screen.getByRole("radio", { name: "Great" }));
+
+    rerender(
+      <JournalReview
+        snapshot={{
+          ...reviewSnapshot,
+          journal: {
+            ...reviewSnapshot.journal,
+            summary: "A refreshed suggestion",
+            moodRating: 2,
+          },
+        }}
+        onSaveAction={vi.fn()}
+      />,
+    );
+
+    expect(summary).toHaveValue("My own summary");
+    expect(screen.getByRole("radio", { name: "Great" })).toBeChecked();
+  });
+
   it("submits edited review values", async () => {
     const user = userEvent.setup();
     const onSaveAction = vi.fn();

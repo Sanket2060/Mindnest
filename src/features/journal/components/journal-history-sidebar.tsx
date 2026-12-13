@@ -114,9 +114,10 @@ function SidebarPanel({
           {!historyEnabled ? (
             <div className="mx-2 mt-3 rounded-xl border border-dashed bg-background/40 p-4 text-center">
               <LockKeyhole className="mx-auto mb-2 size-4 text-muted-foreground" />
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Sign in when you save a journal to keep and revisit your
-                history.
+              <p className="text-sm font-medium">Your reflections live here</p>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                Answer today’s five questions, then sign in to save your entry
+                and revisit it later.
               </p>
             </div>
           ) : isLoadingHistory ? (
@@ -194,7 +195,7 @@ function SidebarPanel({
           <div>
             <p className="text-sm font-medium">Daily journal</p>
             <p className="text-xs text-muted-foreground">
-              One reflection each UTC day
+              A new entry starts at midnight UTC
             </p>
           </div>
         </div>

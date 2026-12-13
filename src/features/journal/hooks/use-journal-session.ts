@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import {
   completeJournalMutation,
   prepareJournalAccountSaveMutation,
+  reviseJournalAnswerMutation,
   startOrResumeJournalMutation,
   submitJournalAnswerMutation,
 } from "@/features/journal/mutations";
@@ -95,7 +96,10 @@ export function useJournalSession() {
   const startMutation = useMutation(startOrResumeJournalMutation());
   const { mutateAsync, reset } = startMutation;
   const answerMutation = useMutation(submitJournalAnswerMutation());
+  const revisionMutation = useMutation(reviseJournalAnswerMutation());
   const { mutateAsync: mutateAnswerAsync, reset: resetAnswer } = answerMutation;
+  const { mutateAsync: mutateRevisionAsync, reset: resetRevision } =
+    revisionMutation;
   const completionMutation = useMutation(completeJournalMutation());
   const { mutateAsync: mutateCompletionAsync, reset: resetCompletion } =
     completionMutation;
@@ -181,6 +185,25 @@ export function useJournalSession() {
 
     return executeAnswerRequest(lastAnswerRequestRef.current);
   }, [executeAnswerRequest]);
+
+  const reviseAnswer = useCallback(
+    async (input: SubmitJournalAnswerInput) => {
+      if (!snapshot || snapshot.stage !== "review") {
+        throw new JournalApiError("This journal is not ready to edit.", {
+          code: "JOURNAL_CONFLICT",
+          status: 409,
+        });
+      }
+      resetRevision();
+      const result = await mutateRevisionAsync({
+        journalId: snapshot.journal.id,
+        input,
+      });
+      setSnapshot(result);
+      return result;
+    },
+    [mutateRevisionAsync, resetRevision, snapshot],
+  );
 
   const executeCompletionRequest = useCallback(
     (requestInput: { journalId: string; input: CompleteJournalInput }) => {
@@ -297,6 +320,12 @@ export function useJournalSession() {
     () => (answerError ? getJournalAnswerErrorMessage(answerError) : null),
     [answerError],
   );
+  const revisionError = revisionMutation.error
+    ? toJournalApiError(revisionMutation.error)
+    : null;
+  const revisionErrorMessage = revisionError
+    ? getJournalAnswerErrorMessage(revisionError)
+    : null;
   const completionError = completionMutation.error
     ? toJournalApiError(completionMutation.error)
     : null;
@@ -330,6 +359,9 @@ export function useJournalSession() {
     isSubmittingAnswer: answerMutation.isPending,
     answerError,
     answerErrorMessage,
+    reviseAnswer,
+    isRevisingAnswer: revisionMutation.isPending,
+    revisionErrorMessage,
     completeJournal,
     retryCompletion,
     isCompleting: completionMutation.isPending,

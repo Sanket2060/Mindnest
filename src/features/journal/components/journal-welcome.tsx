@@ -27,8 +27,8 @@ export function JournalWelcome({
         How was your day? Let&apos;s take a moment to reflect.
       </h1>
       <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-muted-foreground">
-        I&apos;ll guide you through around five thoughtful questions. Move at
-        your own pace—there&apos;s no need to have the perfect answer.
+        I&apos;ll guide you through five thoughtful questions. Move at your own
+        pace—there&apos;s no need to have the perfect answer.
       </p>
 
       {errorMessage ? (
@@ -49,7 +49,7 @@ export function JournalWelcome({
             {isStarting ? "Preparing your journal…" : "Start journaling"}
           </Button>
           <p className="mt-3 text-xs text-muted-foreground">
-            About 5 questions · just a few minutes
+            5 questions · just a few minutes
           </p>
         </>
       )}

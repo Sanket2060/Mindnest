@@ -132,6 +132,12 @@ export class JournalService {
     );
   }
 
+  static reviseAnswer(journalId: string, input: SubmitJournalAnswerInput) {
+    return journalRequest<JournalWorkflowSnapshot>(() =>
+      apiClient.patch(`${this.BASE_PATH}/${journalId}/answers`, input),
+    );
+  }
+
   static complete(journalId: string, input: CompleteJournalInput) {
     return journalRequest<JournalWorkflowSnapshot>(() =>
       apiClient.post(`${this.BASE_PATH}/${journalId}/complete`, input),

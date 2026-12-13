@@ -35,6 +35,18 @@ export const submitJournalAnswerMutation = () =>
     }) => JournalService.submitAnswer(journalId, input),
   });
 
+export const reviseJournalAnswerMutation = () =>
+  mutationOptions({
+    mutationKey: ["journals", "revise-answer"],
+    mutationFn: ({
+      journalId,
+      input,
+    }: {
+      journalId: string;
+      input: SubmitJournalAnswerInput;
+    }) => JournalService.reviseAnswer(journalId, input),
+  });
+
 export const completeJournalMutation = () =>
   mutationOptions({
     mutationKey: ["journals", "complete"],

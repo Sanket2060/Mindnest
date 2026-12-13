@@ -1,4 +1,13 @@
-import { and, asc, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+} from "drizzle-orm";
 import { db } from "@/db";
 import { journalAnswers, journals, users } from "@/db/schema";
 import type { Journal, JournalAnswer } from "@/db/schema";
@@ -210,6 +219,60 @@ export const JournalRepository = {
       .returning();
 
     return answer ?? null;
+  },
+
+  async reviseAnswer(
+    journalId: string,
+    questionNumber: number,
+    answerText: string,
+  ): Promise<JournalAnswer | null> {
+    const [answer] = await db
+      .update(journalAnswers)
+      .set({ answerText, updatedAt: new Date() })
+      .where(
+        and(
+          eq(journalAnswers.journalId, journalId),
+          eq(journalAnswers.questionNumber, questionNumber),
+          isNotNull(journalAnswers.answerText),
+          inArray(
+            journalAnswers.journalId,
+            db
+              .select({ id: journals.id })
+              .from(journals)
+              .where(
+                and(
+                  eq(journals.id, journalId),
+                  eq(journals.status, "in_progress"),
+                ),
+              ),
+          ),
+        ),
+      )
+      .returning();
+
+    return answer ?? null;
+  },
+
+  async replaceReview(
+    journalId: string,
+    userId: string,
+    summary: string,
+    moodRating: number,
+  ): Promise<Journal | null> {
+    const [journal] = await db
+      .update(journals)
+      .set({ summary, moodRating, updatedAt: new Date() })
+      .where(
+        and(
+          eq(journals.id, journalId),
+          eq(journals.userId, userId),
+          eq(journals.status, "in_progress"),
+          isNotNull(journals.summary),
+        ),
+      )
+      .returning();
+
+    return journal ?? null;
   },
 
   async saveReviewIfMissing(
