@@ -1,5 +1,5 @@
 .page {
-  --landing-section-space: 56px;
+  --landing-section-space: 84px;
   --landing-font: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
   --landing-title-size: clamp(32px, 3.2vw, 44px);
   --landing-title-weight: 600;
@@ -27,7 +27,7 @@
 }
 @media (max-width: 700px) {
   .page {
-    --landing-section-space: 36px;
+    --landing-section-space: 52px;
     --landing-title-size: clamp(28px, 7.5vw, 34px);
     --landing-lead-size: 16px;
     --landing-body-size: 15px;

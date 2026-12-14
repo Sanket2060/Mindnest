@@ -65,7 +65,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 34px;
+  height: 40px;
   padding: 0 14px;
   border: 1px solid var(--landing-button-border);
   border-radius: var(--landing-button-radius);
@@ -151,7 +151,7 @@
     font-size: 26px;
   }
   .cta {
-    height: 36px;
+    height: 40px;
     padding-inline: 12px;
     gap: 8px;
     font-size: 12px;
