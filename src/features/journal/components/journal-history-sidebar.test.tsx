@@ -5,10 +5,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { JournalHistorySidebar } from "@/features/journal/components/journal-history-sidebar";
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
-}));
-
 describe("JournalHistorySidebar", () => {
   it("keeps history private for a guest", () => {
     render(
@@ -22,6 +18,11 @@ describe("JournalHistorySidebar", () => {
     );
 
     expect(screen.getByLabelText("Journal history")).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Journal history")).getByRole("link", {
+        name: "Mindnest home",
+      }),
+    ).toHaveAttribute("href", "/");
     expect(screen.getByText("Journal history")).toBeInTheDocument();
     expect(screen.getByText(/sign in to save your entry/i)).toBeInTheDocument();
     expect(screen.queryByText(/chat history/i)).not.toBeInTheDocument();

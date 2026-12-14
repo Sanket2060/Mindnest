@@ -6,10 +6,10 @@ import {
   LockKeyhole,
   MessageSquare,
   RefreshCw,
-  Sparkles,
   X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { JOURNAL_MOOD_OPTIONS } from "@/features/journal/components/mood-selector";
@@ -53,8 +53,6 @@ function SidebarPanel({
   className,
   modal = false,
 }: SidebarPanelProps) {
-  const router = useRouter();
-
   return (
     <aside
       className={className}
@@ -64,16 +62,14 @@ function SidebarPanel({
       data-testid="journal-history-sidebar"
     >
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-5">
-        <button
-          type="button"
-          className="flex items-center gap-2.5 rounded-md text-sm font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-          onClick={() => router.push("/")}
+        <Link
+          href="/"
+          aria-label="Mindnest home"
+          className="flex cursor-pointer items-center gap-2.5 rounded-md text-sm font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Sparkles className="size-4" />
-          </span>
-          Mindnest
-        </button>
+          <Image src="/icon.svg" width={32} height={32} alt="" />
+          mindnest<span className="-ml-2 text-primary">.</span>
+        </Link>
         <Button
           type="button"
           variant="ghost"
