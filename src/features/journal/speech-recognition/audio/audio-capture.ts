@@ -171,10 +171,13 @@ export class AudioCapture {
     if (!Context || !requestFrame) return;
 
     this.audioContext = new Context();
+    if (this.audioContext.state === "suspended") {
+      void this.audioContext.resume().catch(() => undefined);
+    }
     const source = this.audioContext.createMediaStreamSource(this.stream);
     const analyser = this.audioContext.createAnalyser();
     analyser.fftSize = 256;
-    analyser.smoothingTimeConstant = 0.75;
+    analyser.smoothingTimeConstant = 0.35;
     source.connect(analyser);
     const samples = new Uint8Array(analyser.fftSize);
 
@@ -186,7 +189,9 @@ export class AudioCapture {
         sumOfSquares += normalized * normalized;
       }
       const rms = Math.sqrt(sumOfSquares / samples.length);
-      this.dependencies.onLevel?.(Math.min(1, rms * 5));
+      // Remove the microphone's idle noise floor, then make normal speech
+      // visible without showing movement when the room is quiet.
+      this.dependencies.onLevel?.(Math.min(1, Math.max(0, (rms - 0.012) * 12)));
       this.animationFrame = requestFrame(update);
     };
 

@@ -85,9 +85,12 @@ describe("AudioCapture", () => {
     const analyser = {
       fftSize: 0,
       smoothingTimeConstant: 0,
-      getByteTimeDomainData: (samples: Uint8Array) => samples.fill(144),
+      getByteTimeDomainData: (samples: Uint8Array) => samples.fill(sampleValue),
     };
+    let sampleValue = 128;
+    const resume = vi.fn(async () => undefined);
     class FakeAudioContext {
+      state: AudioContextState = "suspended";
       createMediaStreamSource() {
         return { connect: vi.fn() };
       }
@@ -97,6 +100,7 @@ describe("AudioCapture", () => {
       }
 
       close = close;
+      resume = resume;
     }
     const capture = new AudioCapture({
       mediaDevices: { getUserMedia: vi.fn(async () => stream) },
@@ -108,9 +112,14 @@ describe("AudioCapture", () => {
     });
 
     await capture.start();
+    expect(resume).toHaveBeenCalledOnce();
     expect(animationCallback).not.toBeNull();
     (animationCallback as unknown as FrameRequestCallback)(0);
-    expect(onLevel).toHaveBeenCalledWith(expect.any(Number));
+    expect(onLevel).toHaveBeenLastCalledWith(0);
+    sampleValue = 136;
+    (animationCallback as unknown as FrameRequestCallback)(0);
+    expect(onLevel).toHaveBeenLastCalledWith(expect.any(Number));
+    expect(onLevel.mock.lastCall?.[0]).toBeGreaterThan(0);
 
     await capture.stop();
     expect(cancelFrame).toHaveBeenCalledWith(7);

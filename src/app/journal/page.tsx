@@ -469,15 +469,16 @@ function JournalPage() {
           </div>
 
           <form
+            key={questionKey}
             id="journal-question-form"
-            className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border bg-card"
             aria-busy={isSubmittingAnswer || isTranscribing}
             onSubmit={(event) => {
               event.preventDefault();
               handleSubmitAnswer();
             }}
           >
-            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:p-5">
               <div className="flex flex-col items-center">
                 <button
                   type="button"
@@ -529,6 +530,7 @@ function JournalPage() {
                   )}
                 </button>
                 <div
+                  className="min-w-0 max-w-full text-center"
                   role="status"
                   aria-live="polite"
                   aria-label="Microphone status"
@@ -544,7 +546,7 @@ function JournalPage() {
                   </p>
                   <p
                     id="microphone-help"
-                    className="mt-1 text-xs text-muted-foreground"
+                    className="mt-1 break-words text-xs text-muted-foreground"
                   >
                     {isTranscribing
                       ? "You can keep editing while the final words are added."
@@ -557,15 +559,15 @@ function JournalPage() {
                 </div>
                 {isListening && (
                   <div
-                    className="mt-3 flex h-10 w-full max-w-sm items-center gap-1 rounded-md bg-muted/60 px-3"
+                    className="mt-3 grid h-12 w-full min-w-0 max-w-sm grid-cols-[repeat(32,minmax(0,1fr))] items-center gap-0.5 overflow-hidden rounded-md bg-muted/60 px-3"
                     aria-label="Live microphone level"
                     role="img"
                   >
                     {audioLevels.map((level, index) => (
                       <span
                         key={index}
-                        className="min-h-1 flex-1 rounded-full bg-primary/75 transition-[height] duration-75"
-                        style={{ height: `${Math.max(10, level * 100)}%` }}
+                        className="w-full rounded-full bg-primary/80 transition-[height] duration-75"
+                        style={{ height: `${Math.max(3, level * 40)}px` }}
                       />
                     ))}
                   </div>

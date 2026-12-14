@@ -208,6 +208,34 @@ describe("JournalPage start and resume states", () => {
     ).toHaveTextContent("Voice input unavailable");
   });
 
+  it("opens each new question at the top of the editor", () => {
+    mockSession({ snapshot: answeringSnapshot });
+    const view = render(<JournalPage />);
+    const firstEditor = document.querySelector("#journal-question-form");
+    const scrollArea = firstEditor?.firstElementChild as HTMLElement;
+    scrollArea.scrollTop = 120;
+
+    mockSession({
+      snapshot: {
+        ...answeringSnapshot,
+        currentQuestion: {
+          number: 3,
+          questionText: "What would you like to try tomorrow?",
+          answerText: null,
+        },
+        progress: { answeredCount: 2, totalQuestions: 5 },
+      },
+    });
+    view.rerender(<JournalPage />);
+
+    const nextEditor = document.querySelector("#journal-question-form");
+    expect(nextEditor).not.toBe(firstEditor);
+    expect((nextEditor?.firstElementChild as HTMLElement).scrollTop).toBe(0);
+    expect(
+      screen.getByRole("button", { name: "Start recording" }),
+    ).toBeInTheDocument();
+  });
+
   it("submits the typed reflection", async () => {
     const user = userEvent.setup();
     mockSession({ snapshot: answeringSnapshot });
