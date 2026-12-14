@@ -31,13 +31,13 @@ export function MoodSelector({
       <p className="mt-1 text-xs leading-5 text-muted-foreground">
         Choose the feeling that best matches your day.
       </p>
-      <div className="mt-3 grid grid-cols-5 gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {JOURNAL_MOOD_OPTIONS.map((option) => {
           const selected = value === option.value;
           return (
             <label
               key={option.value}
-              className={`flex min-w-0 cursor-pointer flex-col items-center rounded-xl border px-1.5 py-3 text-center transition-colors focus-within:ring-2 focus-within:ring-ring/40 focus-within:ring-offset-2 focus-within:ring-offset-card ${
+              className={`flex min-h-16 min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border px-2 py-3 text-center transition-colors last:col-span-2 focus-within:ring-2 focus-within:ring-ring/40 focus-within:ring-offset-2 focus-within:ring-offset-card sm:last:col-span-1 ${
                 selected
                   ? "border-primary bg-primary/8 text-foreground"
                   : "bg-background text-muted-foreground hover:border-primary/40 hover:bg-primary/5"
@@ -54,9 +54,7 @@ export function MoodSelector({
               <span className="text-xl" aria-hidden="true">
                 {option.symbol}
               </span>
-              <span className="mt-1.5 truncate text-[11px] font-medium sm:text-xs">
-                {option.label}
-              </span>
+              <span className="mt-1.5 text-xs font-medium">{option.label}</span>
             </label>
           );
         })}

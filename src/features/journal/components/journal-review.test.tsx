@@ -28,16 +28,24 @@ describe("JournalReview", () => {
   it("initializes the editable summary and mood from the server snapshot", () => {
     render(<JournalReview snapshot={reviewSnapshot} onSaveAction={vi.fn()} />);
 
-    expect(screen.getByLabelText("Your day in a few words")).toHaveValue(
+    expect(screen.getByLabelText("Your journal summary")).toHaveValue(
       reviewSnapshot.journal.summary,
     );
     expect(screen.getByRole("radio", { name: "Good" })).toBeChecked();
     expect(screen.getByText("Selected mood: Good")).toBeInTheDocument();
   });
 
-  it("shows all questions and answers as read-only content", () => {
+  it("keeps answers collapsed until requested", async () => {
+    const user = userEvent.setup();
     render(<JournalReview snapshot={reviewSnapshot} onSaveAction={vi.fn()} />);
 
+    expect(
+      screen.queryByText("Reflection question 1?"),
+    ).not.toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: /Review answers/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Reflection question 1?")).toBeInTheDocument();
     expect(screen.getByText("Reflection answer 5.")).toBeInTheDocument();
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
@@ -54,6 +62,7 @@ describe("JournalReview", () => {
       />,
     );
 
+    await user.click(screen.getByRole("button", { name: /Review answers/ }));
     await user.click(screen.getByRole("button", { name: "Edit answer 2" }));
     const answer = screen.getByRole("textbox", {
       name: "Answer to question 2",
@@ -74,7 +83,7 @@ describe("JournalReview", () => {
     const { rerender } = render(
       <JournalReview snapshot={reviewSnapshot} onSaveAction={vi.fn()} />,
     );
-    const summary = screen.getByLabelText("Your day in a few words");
+    const summary = screen.getByLabelText("Your journal summary");
     await user.clear(summary);
     await user.type(summary, "My own summary");
     await user.click(screen.getByRole("radio", { name: "Great" }));
@@ -104,7 +113,7 @@ describe("JournalReview", () => {
       <JournalReview snapshot={reviewSnapshot} onSaveAction={onSaveAction} />,
     );
 
-    const summary = screen.getByLabelText("Your day in a few words");
+    const summary = screen.getByLabelText("Your journal summary");
     await user.clear(summary);
     await user.type(summary, "A more accurate summary.");
     await user.click(screen.getByRole("radio", { name: "Great" }));
@@ -123,10 +132,11 @@ describe("JournalReview", () => {
       <JournalReview snapshot={reviewSnapshot} onSaveAction={onSaveAction} />,
     );
 
-    await user.clear(screen.getByLabelText("Your day in a few words"));
+    await user.clear(screen.getByLabelText("Your journal summary"));
     await user.click(screen.getByRole("button", { name: "Save journal" }));
 
     expect(onSaveAction).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Your journal summary")).toHaveFocus();
     expect(
       screen.getByText("Add a short summary before saving your journal."),
     ).toHaveAttribute("role", "alert");
@@ -136,6 +146,22 @@ describe("JournalReview", () => {
     render(<JournalReview snapshot={reviewSnapshot} />);
 
     expect(screen.getByRole("button", { name: "Save journal" })).toBeDisabled();
+  });
+
+  it("explains the sign-in step before a guest saves", () => {
+    render(
+      <JournalReview
+        snapshot={reviewSnapshot}
+        onSaveAction={vi.fn()}
+        requiresSignIn
+      />,
+    );
+    expect(
+      screen.getByText(/Sign in with Google to save and revisit/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Sign in to save" }),
+    ).toBeEnabled();
   });
 
   it("preserves edits and offers retry after completion fails", async () => {
@@ -150,7 +176,7 @@ describe("JournalReview", () => {
       />,
     );
 
-    const summary = screen.getByLabelText("Your day in a few words");
+    const summary = screen.getByLabelText("Your journal summary");
     await user.clear(summary);
     await user.type(summary, "My unsaved edited summary.");
     await user.click(screen.getByRole("button", { name: "Retry same review" }));
@@ -168,7 +194,7 @@ describe("JournalReview", () => {
       />,
     );
 
-    const summary = screen.getByLabelText("Your day in a few words");
+    const summary = screen.getByLabelText("Your journal summary");
     expect(summary).toBeDisabled();
     expect(summary.closest("form")).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("radio", { name: "Good" })).toBeDisabled();

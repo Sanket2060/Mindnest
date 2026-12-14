@@ -443,7 +443,10 @@ describe("JournalPage start and resume states", () => {
     });
     render(<JournalPage />);
 
-    await user.click(screen.getByRole("button", { name: "Save journal" }));
+    expect(
+      screen.getByText(/Sign in with Google to save and revisit/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sign in to save" }));
 
     expect(prepareAccountSave).toHaveBeenCalledWith({
       summary: "A thoughtful day.",

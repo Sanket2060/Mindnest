@@ -165,7 +165,7 @@ describe("complete journal workflow", () => {
     await screen.findByRole("heading", {
       name: "Take a final look at your day",
     });
-    const summary = screen.getByLabelText("Your day in a few words");
+    const summary = screen.getByLabelText("Your journal summary");
     await user.clear(summary);
     await user.type(summary, "I stayed present and ended the day grateful.");
     await user.click(screen.getByRole("radio", { name: "Great" }));

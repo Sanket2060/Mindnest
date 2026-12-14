@@ -676,6 +676,7 @@ function JournalPage() {
           onSaveAnswerAction={reviseAnswer}
           isRevisingAnswer={isRevisingAnswer}
           revisionErrorMessage={revisionErrorMessage}
+          requiresSignIn={!isRegisteredUser}
           completionErrorMessage={
             isRegisteredUser ? completionErrorMessage : accountSaveErrorMessage
           }
